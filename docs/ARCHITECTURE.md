@@ -1,0 +1,19 @@
+# Application boundaries
+
+    React / Vite (5173) ── HTTP /api ──► Express (5000)
+                                           ├── mysql2 pool ──► MySQL (3306)
+                                           └── Axios ──► FastAPI (8000)
+
+React renders the public roadmap and provides reusable UI and dashboard layouts. The development status page checks each service independently. A disconnected dependency means the complete path through Express failed. If Express is down, the browser cannot tell whether downstream services are healthy.
+
+Express validates configuration with Zod before listening. The app module sets up Helmet, CORS, logging, parsing and errors. The server module owns the listener and drains requests before closing the database pool on SIGINT or SIGTERM.
+
+| GET path on Express | Check |
+| --- | --- |
+| /api/health | Express can serve requests |
+| /api/health/database | A pooled connection to the configured database executes SELECT 1 |
+| /api/health/ai | FastAPI replies to /health with a service name and ok status before timeout |
+
+Success returns HTTP 200 with success and data fields. Dependency failures return 503 with success set to false and a safe error string. Unexpected application errors return 500. Requests never return credentials or raw exceptions.
+
+FastAPI owns future model loading and inference. Its current health check confirms HTTP availability only. The root returns metadata and /docs provides Swagger UI. MySQL is the planned system of record. Phase 1 initializes only the database. Future migrations belong in database/migrations.

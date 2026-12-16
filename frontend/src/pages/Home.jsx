@@ -1,0 +1,214 @@
+import { useState } from "react";
+import {
+  Leaf,
+  ScanLine,
+  MapPinned,
+  CopyCheck,
+  ChartSpline,
+  Flame,
+  Route,
+  ListOrdered,
+  Recycle,
+  ChartColumn,
+  Users,
+  Truck,
+  Landmark,
+  Menu,
+  X,
+  ArrowRight,
+  ArrowDown,
+  Activity,
+} from "lucide-react";
+import City from "../components/common/City";
+import { Button, Card, Badge } from "../components/ui";
+const features = [
+  [
+    ScanLine,
+    "Waste recognition",
+    "Detect objects and classify waste in photos using YOLO.",
+  ],
+  [
+    MapPinned,
+    "Dumping detection",
+    "Flag suspected illegal dumping for municipal review.",
+  ],
+  [
+    CopyCheck,
+    "Duplicate reports",
+    "Compare images, locations and times to group related complaints.",
+  ],
+  [
+    ChartSpline,
+    "Overflow prediction",
+    "Estimate when virtual bins may overflow using simulated history.",
+  ],
+  [
+    Flame,
+    "Hotspot analysis",
+    "Map recurring waste patterns and predict emerging hotspots.",
+  ],
+  [
+    Route,
+    "Route optimization",
+    "Plan efficient collection routes with Google OR-Tools.",
+  ],
+  [
+    ListOrdered,
+    "Priority scoring",
+    "Rank complaints and explain what drives each score.",
+  ],
+  [
+    Recycle,
+    "Recycling marketplace",
+    "Connect residents with buyers for recyclable materials.",
+  ],
+  [
+    ChartColumn,
+    "Municipal analytics",
+    "Review collection trends and service performance.",
+  ],
+];
+const roles = [
+  [
+    Users,
+    "Citizens",
+    "Report waste with a photo and location, then follow the cleanup.",
+  ],
+  [
+    Truck,
+    "Workers",
+    "Review assigned stops, follow collection routes and record completed work.",
+  ],
+  [
+    Landmark,
+    "Administrators",
+    "Review flagged reports, dispatch teams and monitor service quality.",
+  ],
+];
+function Cards({ items }) {
+  return (
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {items.map(([Icon, title, copy]) => (
+        <Card key={title}>
+          <span className="tile">
+            <Icon />
+          </span>
+          <h3>{title}</h3>
+          <p>{copy}</p>
+        </Card>
+      ))}
+    </div>
+  );
+}
+function Brand() {
+  return (
+    <a href="#overview" className="brand">
+      <span className="tile">
+        <Leaf size={25} />
+      </span>
+      EcoRoute <span>AI</span>
+    </a>
+  );
+}
+export default function Home() {
+  const [open, set] = useState(false);
+  return (
+    <>
+      <header className="bg-white border-b border-line relative z-10">
+        <div className="wrap flex justify-between items-center h-19">
+          <Brand />
+          <nav className={open ? "expanded" : ""} onClick={() => set(false)}>
+            <a href="#overview">Overview</a>
+            <a href="#features">Features</a>
+            <a href="#roles">Roles</a>
+            <a href="#process">How it works</a>
+          </nav>
+          {import.meta.env.DEV && (
+            <a className="status" href="/system-status">
+              <Activity size={17} /> System status
+            </a>
+          )}
+          <button
+            className="md:hidden"
+            aria-expanded={open}
+            aria-label="Navigation"
+            onClick={() => set(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
+      </header>
+      <main>
+        <section id="overview" className="bg-white border-b border-line">
+          <div className="wrap grid md:grid-cols-2 items-center py-12 lg:py-16">
+            <div>
+              <Badge>
+                <Leaf size={16} /> Municipal intelligence platform
+              </Badge>
+              <h1>
+                Smarter waste.
+                <br />
+                <span>Cleaner cities.</span>
+              </h1>
+              <p className="lead">
+                EcoRoute AI is being built to connect citizen reports,
+                AI-assisted waste analysis and smarter collection routes in one
+                municipal platform.
+              </p>
+              <div className="flex flex-wrap gap-4 mt-8">
+                <Button href="#features">
+                  Explore features <ArrowRight size={18} />
+                </Button>
+                <a className="status" href="#process">
+                  How it works <ArrowDown size={17} />
+                </a>
+              </div>
+            </div>
+            <div className="mt-6 md:mt-0">
+              <City />
+            </div>
+          </div>
+        </section>
+        <section id="features" className="wrap py-16">
+          <small>Platform roadmap</small>
+          <h2>Planned capabilities</h2>
+          <p className="mb-8">
+            These nine features are planned for future releases. Only the service
+            health checks are available today.
+          </p>
+          <Cards items={features} />
+        </section>
+        <section id="roles" className="bg-white">
+          <div className="wrap py-16">
+            <small>Planned roles</small>
+            <h2 className="mb-8">One platform for three teams</h2>
+            <Cards items={roles} />
+          </div>
+        </section>
+        <section id="process" className="wrap py-16">
+          <small>Proposed workflow</small>
+          <h2>How it works</h2>
+          <ol className="grid md:grid-cols-3 gap-8 mt-6">
+            {[
+              "A citizen submits a photo and marks the location.",
+              "An administrator reviews the analysis and assigns a collection team.",
+              "A worker completes the pickup and updates the report.",
+            ].map((text, i) => (
+              <li key={text}>
+                <Badge>Step {i + 1}</Badge>
+                <p className="mt-3">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </main>
+      <footer className="bg-white border-t border-line">
+        <div className="wrap flex items-center gap-6 justify-between flex-wrap py-8">
+          <Brand />
+          <p>Phase 1 · Platform foundation</p>
+          <a href="#overview">Back to top ↑</a>
+        </div>
+      </footer>
+    </>
+  );
+}
