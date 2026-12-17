@@ -2,7 +2,7 @@
 
 AI-powered smart waste management and municipal intelligence platform
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Login screens, operational dashboards and AI features remain planned. No hardware is required.
+Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Reporting and AI remain planned. No hardware is required.
 
 [Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
 
@@ -60,7 +60,7 @@ npm run db:admin --prefix backend
 
 Send JSON. All POST and PATCH requests under /api/auth require an Origin header matching FRONTEND_URL. Registration creates a citizen. Login returns data.user and data.accessToken and sets an HttpOnly SameSite=Strict cookie. Only the SHA-256 digest of the random refresh token is stored. Refresh consumes that token and creates a new one in one transaction. Concurrent reuse receives 401.
 
-React keeps access tokens in memory, restores the session on page load and shares one pending refresh per tab. An anonymous opening can produce an expected 401. ProtectedRoute redirects unauthenticated or disallowed users home. Future screens can use useAuth and the shared Axios client. Express verifies the Bearer JWT and reloads the account on every protected request. A missing or invalid session returns 401 and insufficient permissions return 403.
+React keeps access tokens in memory, restores the session on page load and shares one pending refresh per tab. An anonymous opening can produce an expected 401. ProtectedRoute redirects anonymous visitors to login and wrong-role visitors to 403. Screens use useAuth and the shared Axios client. Express verifies the Bearer JWT and reloads the account on every protected request. A missing or invalid session returns 401 and insufficient permissions return 403.
 
 Logout revokes the current refresh token. Password changes and deactivation revoke all refresh tokens. Existing access tokens remain valid until expiry if the account is active. Deactivation immediately blocks protected calls while inactive. Rate limits are per IP and per Express process.
 
@@ -115,3 +115,50 @@ curl -i http://127.0.0.1:8000/health
 ```
 
 Health tests mock database outcomes. TEST_MYSQL=1 also runs Supertest against a randomly named disposable database on the configured MySQL server. Use a local test account with CREATE DATABASE and DROP privileges. Cleanup drops only the database created by that run. Use the live database probe to verify credentials. For production use NODE_ENV=production and npm start in backend. Serve frontend/dist with an SPA fallback to index.html. The development status route is excluded from the production build.
+
+## Phase 3 routes and verification
+
+Use `VITE_API_BASE_URL=http://localhost:5000/api` in frontend/.env and `FRONTEND_URL=http://localhost:5173` in backend/.env. Use localhost for both browser origins. The public pages are /, /login and /register. /403 handles role mismatches and unmatched URLs show 404. /system-status remains development-only.
+
+App.jsx generates routes and sidebar links from the same role configuration. Each prefix opens its dashboard. All roles have dashboard and profile paths. Authentication comes from the server response. Profile saves update the in-memory user and changing a password signs the current browser out.
+
+| Prefix | Additional working paths | Planned screens |
+| --- | --- | --- |
+| /citizen | nearby-bins | report-waste, complaints, recycling |
+| /worker | Assignment and availability on dashboard | tasks, routes, evidence, history |
+| /admin | users, workers, bins, vehicles | complaints, routes, ai-insights, hotspots, recycling, analytics, settings |
+
+Read-only Express routes use the existing Bearer middleware.
+
+| GET path | Access and data |
+| --- | --- |
+| /api/bins | Signed-in users. Inventory, coordinates, nullable fill percentage and demo flag |
+| /api/worker/assignment | Worker. Own employee code, ward and availability |
+| /api/admin/dashboard/summary | Admin. Account totals and inventory counts including demo subtotals |
+| /api/admin/vehicles | Admin. Fleet, assigned worker name and demo flag |
+
+OpenStreetMap supplies map tiles. The map fits stored bin coordinates without requesting device location. The table remains available without tiles. Worker listing supports page and limit. Use Users with role WORKER for name or email search. Lists have no total count, so an exact multiple of ten may lead to an empty next page.
+
+### Manual checks
+
+1. Initialize a local test database, seed it and create an administrator as above. Start the three services. Open /admin/users in a signed-out window and check the login redirect.
+2. Register a citizen, try the same email again, then log in. Reload the dashboard, open Nearby bins and compare the ten demo markers with their table rows. Visit /admin/users and check for 403.
+3. Edit the profile, clear the phone, change the password and log back in with the new password. Log out and reload.
+4. Log in as administrator. Compare counts with MySQL, search and filter Users, inspect details, deactivate and reactivate a test citizen. Check the inventory tables. Create a worker with a unique code and a seeded ward.
+5. Log in as the worker. Check ward and availability, verify admin access is denied and inspect planned task pages. Check Tab focus, Escape dismissal, sidebar collapse and mobile drawer. At narrow widths scroll tables within their cards.
+
+### Optional Chrome test
+
+Use a development machine with Google Chrome, free ports 5198 and 5098 and the MySQL test permissions described above. Start this separate Vite instance in one terminal.
+
+```bash
+VITE_API_BASE_URL=http://localhost:5098/api npm run dev --prefix frontend -- --port 5198
+```
+
+In another terminal run the browser scenario against an isolated database. Run the regular MySQL suite separately. The temporary dependency is only for browser testing.
+
+```bash
+qa_dir=$(mktemp -d)
+npm install --prefix "$qa_dir" playwright-core
+NODE_PATH="$qa_dir/node_modules" FRONTEND_URL=http://localhost:5198 PORT=5098 TEST_BROWSER=1 TEST_MYSQL=1 npm test --prefix backend
+```

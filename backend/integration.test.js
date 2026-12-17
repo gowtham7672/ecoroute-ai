@@ -7,7 +7,9 @@ import request from "supertest";
 import "dotenv/config";
 
 test(
-  "Phase 2 isolated MySQL",
+  process.env.TEST_BROWSER === "1"
+    ? "Phase 3 browser workflows"
+    : "Isolated MySQL workflows",
   { skip: process.env.TEST_MYSQL !== "1" },
   async (t) => {
     const random = () => randomBytes(32).toString("hex");
@@ -72,6 +74,13 @@ test(
       password: "Az1" + random(),
     };
     let citizen, manager, worker;
+    if (process.env.TEST_BROWSER === "1") {
+      await migrate();
+      await seed();
+      await admin();
+      const { browserChecks } = await import("./scripts/browser-checks.js");
+      return browserChecks(app, env, person);
+    }
     await t.test("repeat migrations and seeds, enforce checks", async () => {
       await migrate();
       await migrate();
@@ -140,6 +149,10 @@ test(
         ).expect(401);
       await get("auth/me", token + "bad").expect(401);
       await get("admin/users", token).expect(403);
+      await get("admin/dashboard/summary", token).expect(403);
+      await get("admin/vehicles", token).expect(403);
+      await get("worker/assignment", token).expect(403);
+      assert.equal((await get("bins", token).expect(200)).body.data.length, 10);
       await patch("auth/profile", { role: "ADMIN" }, token).expect(400);
       await patch("auth/profile", { phone: "+919876543210" }, token).expect(
         200,
@@ -197,6 +210,24 @@ test(
         1,
       );
       await get("admin/workers", token).expect(200);
+      assert.equal(
+        (await get("admin/dashboard/summary", token).expect(200)).body.data
+          .activeWorkers,
+        1,
+      );
+      assert.equal(
+        (await get("admin/vehicles", token).expect(200)).body.data.length,
+        3,
+      );
+      const staff = await login(input);
+      assert.equal(
+        (
+          await get("worker/assignment", staff.body.data.accessToken).expect(
+            200,
+          )
+        ).body.data.employeeCode,
+        input.employeeCode,
+      );
       await get("admin/users/" + worker.id, token).expect(200);
       const session = await login(input);
       const disable = (id) =>

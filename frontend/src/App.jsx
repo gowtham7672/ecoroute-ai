@@ -1,6 +1,73 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { Routes, Route, Link, Navigate } from "react-router-dom";
+import {
+  LayoutDashboard,
+  User,
+  MapPin,
+  Recycle,
+  ClipboardList,
+  Camera,
+  History,
+  Map,
+  Users,
+  Truck,
+  Trash2,
+  Settings,
+  ChartColumn,
+  ScanLine,
+  Flame,
+  Plus,
+  HardHat,
+} from "lucide-react";
 import Home from "./pages/Home";
 import Status from "./pages/Status";
+import { AuthPage, Profile } from "./pages/Account";
+import Directory from "./pages/Directory";
+import Overview, { Planned } from "./pages/Overview";
+import DashboardLayout from "./layouts/Dashboard";
+import ProtectedRoute from "./routes/ProtectedRoute";
+import { PageHeader, Spinner } from "./components/ui";
+const Inventory = lazy(() => import("./pages/Inventory"));
+const complaints = ["Complaints", ClipboardList],
+  routes = ["Routes", Map],
+  recycling = ["Recycling", Recycle];
+const roles = {
+  CITIZEN: {
+    "report-waste": ["Report waste", Plus],
+    complaints,
+    "nearby-bins": ["Nearby bins", MapPin, <Inventory map />],
+    recycling,
+  },
+  WORKER: {
+    tasks: ["Tasks", ClipboardList],
+    routes,
+    evidence: ["Evidence", Camera],
+    history: ["History", History],
+  },
+  ADMIN: {
+    users: ["Users", Users, <Directory />],
+    workers: ["Workers", HardHat, <Directory workers />],
+    complaints,
+    bins: ["Bins", Trash2, <Inventory />],
+    vehicles: ["Vehicles", Truck, <Inventory vehicles />],
+    routes,
+    "ai-insights": ["AI insights", ScanLine],
+    hotspots: ["Hotspots", Flame],
+    recycling,
+    analytics: ["Analytics", ChartColumn],
+    settings: ["Settings", Settings],
+  },
+};
+function Problem({ title }) {
+  return (
+    <main className="wrap py-16">
+      <PageHeader title={title} />
+      <Link className="textlink" to="/login">
+        Go to login or your dashboard
+      </Link>
+    </main>
+  );
+}
 export default function App() {
   return (
     <Routes>
@@ -8,7 +75,46 @@ export default function App() {
       {import.meta.env.DEV && (
         <Route path="/system-status" element={<Status />} />
       )}
-      <Route path="*" element={<Navigate replace to="/" />} />
+      {["login", "register"].map((mode) => (
+        <Route
+          key={mode}
+          path={mode}
+          element={<AuthPage key={mode} mode={mode} />}
+        />
+      ))}
+      {Object.entries(roles).map(([role, items]) => {
+        const pages = {
+          dashboard: ["Dashboard", LayoutDashboard, <Overview />],
+          ...items,
+          profile: ["My profile", User, <Profile />],
+        };
+        return (
+          <Route
+            key={role}
+            path={role.toLowerCase()}
+            element={
+              <ProtectedRoute roles={[role]}>
+                <DashboardLayout pages={pages} />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<Navigate replace to="dashboard" />} />
+            {Object.entries(pages).map(([slug, [, , element]]) => (
+              <Route
+                key={slug}
+                path={slug}
+                element={
+                  <Suspense key={slug} fallback={<Spinner />}>
+                    {element ?? <Planned slug={slug} />}
+                  </Suspense>
+                }
+              />
+            ))}
+          </Route>
+        );
+      })}
+      <Route path="/403" element={<Problem title="403 · Access denied" />} />
+      <Route path="*" element={<Problem title="404 · Page not found" />} />
     </Routes>
   );
 }

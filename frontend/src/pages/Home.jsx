@@ -100,9 +100,9 @@ function Cards({ items }) {
     </div>
   );
 }
-function Brand() {
+export function Brand() {
   return (
-    <a href="#overview" className="brand">
+    <a href="/" className="brand">
       <span className="tile">
         <Leaf size={25} />
       </span>
@@ -124,10 +124,17 @@ export default function Home() {
             <a href="#process">How it works</a>
           </nav>
           {import.meta.env.DEV && (
-            <a className="status" href="/system-status">
+            <a
+              className="status"
+              aria-label="System status"
+              href="/system-status"
+            >
               <Activity size={17} /> System status
             </a>
           )}
+          <a className="textlink" href="/login">
+            Log in
+          </a>
           <button
             className="md:hidden"
             aria-expanded={open}
@@ -156,11 +163,11 @@ export default function Home() {
                 municipal platform.
               </p>
               <div className="flex flex-wrap gap-4 mt-8">
-                <Button href="#features">
-                  Explore features <ArrowRight size={18} />
+                <Button href="/register">
+                  Get Started <ArrowRight size={18} />
                 </Button>
-                <a className="status" href="#process">
-                  How it works <ArrowDown size={17} />
+                <a className="status" href="#features">
+                  Learn More <ArrowDown size={17} />
                 </a>
               </div>
             </div>
@@ -173,14 +180,14 @@ export default function Home() {
           <small>Platform roadmap</small>
           <h2>Planned capabilities</h2>
           <p className="mb-8">
-            These nine features are planned for future releases. Only the service
-            health checks are available today.
+            These nine features are planned for future releases. Accounts, role
+            dashboards and the bin map are available today.
           </p>
           <Cards items={features} />
         </section>
         <section id="roles" className="bg-white">
           <div className="wrap py-16">
-            <small>Planned roles</small>
+            <small>Planned responsibilities</small>
             <h2 className="mb-8">One platform for three teams</h2>
             <Cards items={roles} />
           </div>
@@ -201,11 +208,24 @@ export default function Home() {
             ))}
           </ol>
         </section>
+        <section className="bg-primary text-white py-14">
+          <div className="wrap">
+            <h2>Keep useful materials in circulation</h2>
+            <p className="text-emerald-50 max-w-xl mb-6">
+              Separating wet and dry waste helps keep recyclables clean. Our
+              planned route tools aim to reduce unnecessary trips. Create a
+              citizen account to explore the bin map today.
+            </p>
+            <a className="status bg-white w-fit" href="/register">
+              Create an account
+            </a>
+          </div>
+        </section>
       </main>
       <footer className="bg-white border-t border-line">
         <div className="wrap flex items-center gap-6 justify-between flex-wrap py-8">
           <Brand />
-          <p>Phase 1 · Platform foundation</p>
+          <p>Phase 3 · Municipal services</p>
           <a href="#overview">Back to top ↑</a>
         </div>
       </footer>

@@ -1,13 +1,13 @@
 # Three-day development plan
 
-Phases 1 and 2 are implemented. Later phases are proposed milestones.
+Phases 1 through 3 are implemented. Later phases are proposed milestones.
 
 ## Day 1 — Foundation and reporting
 
 1. Initialize the three applications, design system, public overview and live connectivity checks.
 2. Build the MySQL schema, migrations, secure authentication, role checks, administration APIs and React session foundation.
-3. Build login and registration screens and connect protected citizen, worker and administrator navigation.
-4. Build citizen reporting with validated photo uploads, location and complaint tracking.
+3. Completed login, registration, role dashboards, profiles, administration, inventory and the demonstration bin map. Future screens display their planned capabilities.
+4. Build citizen reporting with validated photo uploads, location, complaint tracking and worker task operations including evidence and history.
 
 ## Day 2 — Intelligence and review
 
@@ -18,7 +18,7 @@ Phases 1 and 2 are implemented. Later phases are proposed milestones.
 
 ## Day 3 — Operations and delivery
 
-9. Optimize garbage collection routes with Google OR-Tools and build worker assignment and completion flows.
+9. Optimize garbage collection routes with Google OR-Tools and integrate route plans with worker assignments.
 10. Add the recycling marketplace and listing moderation.
 11. Build the municipal analytics dashboard and role-specific views with accessible maps and charts.
 12. Verify end-to-end workflows, privacy, accessibility, model evaluation and deployment readiness.

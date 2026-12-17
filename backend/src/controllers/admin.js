@@ -114,3 +114,35 @@ admin.patch("/users/:id/status", async (req, res) => {
   });
   res.json({ success: true, data });
 });
+
+export async function bins(req, res) {
+  res.json({
+    success: true,
+    data: await query(`SELECT b.id,b.name,b.bin_code AS code,w.name AS ward,b.latitude,b.longitude,
+ b.capacity_kg AS capacity,b.current_fill_level AS fill,b.waste_type AS type,b.status,b.is_demo AS isDemo
+ FROM waste_bins b JOIN wards w ON w.id=b.ward_id ORDER BY b.id`),
+  });
+}
+export async function assignment(req, res) {
+  const [row] = await query(
+    `SELECT p.employee_code AS employeeCode,p.availability_status AS availability,w.name AS ward,w.is_demo AS isDemo
+ FROM worker_profiles p JOIN wards w ON w.id=p.ward_id WHERE p.user_id=?`,
+    [req.user.id],
+  );
+  res.json({ success: true, data: row ?? null });
+}
+admin.get("/vehicles", async (req, res) => {
+  res.json({
+    success: true,
+    data: await query(`SELECT v.id,v.registration_number AS registration,v.vehicle_type AS type,v.capacity_kg AS capacity,v.status,v.is_demo AS isDemo,u.full_name AS worker
+ FROM vehicles v LEFT JOIN worker_profiles p ON p.id=v.assigned_worker_id LEFT JOIN users u ON u.id=p.user_id ORDER BY v.id`),
+  });
+});
+admin.get("/dashboard/summary", async (req, res) => {
+  const [data] =
+    await query(`SELECT COUNT(*) AS users,COUNT(IF(role='CITIZEN',1,NULL)) AS citizens,
+ COUNT(IF(role='WORKER',1,NULL)) AS workers,COUNT(IF(role='WORKER' AND is_active,1,NULL)) AS activeWorkers,
+ (SELECT COUNT(*) FROM waste_bins) AS bins,(SELECT COUNT(*) FROM waste_bins WHERE is_demo) AS demoBins,
+ (SELECT COUNT(*) FROM vehicles) AS vehicles,(SELECT COUNT(*) FROM vehicles WHERE is_demo) AS demoVehicles FROM users`);
+  res.json({ success: true, data });
+});

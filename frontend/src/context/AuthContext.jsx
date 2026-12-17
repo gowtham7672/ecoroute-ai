@@ -1,3 +1,4 @@
+import toast from "react-hot-toast";
 import {
   createContext,
   useContext,
@@ -19,7 +20,10 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     refresh()
-      .catch(() => {})
+      .catch((e) => {
+        if (e.response?.status !== 401)
+          toast.error("Session unavailable. Check your connection and reload.");
+      })
       .finally(() => setLoading(false));
   }, []);
   return (

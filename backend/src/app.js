@@ -1,5 +1,5 @@
-import { admin, wards } from "./controllers/admin.js";
-import { authenticate } from "./middleware/auth.js";
+import { admin, wards, bins, assignment } from "./controllers/admin.js";
+import { authenticate, authorize } from "./middleware/auth.js";
 import cookieParser from "cookie-parser";
 import { auth } from "./controllers/auth.js";
 import express from "express";
@@ -26,6 +26,13 @@ app.use((req, res, next) => {
 app.use("/api/auth", auth);
 app.use("/api/admin", admin);
 app.get("/api/wards", authenticate, wards);
+app.get("/api/bins", authenticate, bins);
+app.get(
+  "/api/worker/assignment",
+  authenticate,
+  authorize("WORKER"),
+  assignment,
+);
 app.use((req, res) =>
   res.status(404).json({ success: false, error: "Not found" }),
 );

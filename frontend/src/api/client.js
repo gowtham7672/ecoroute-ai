@@ -1,3 +1,4 @@
+import toast from "react-hot-toast";
 import axios from "axios";
 const options = {
   baseURL: import.meta.env?.VITE_API_BASE_URL || "http://localhost:5000/api",
@@ -26,6 +27,7 @@ export function refresh() {
       .post("/auth/refresh")
       .then((r) => setSession(r.data.data))
       .catch((error) => {
+        if (session) toast.error("Session ended. Please sign in again.");
         setSession(null);
         throw error;
       })
@@ -45,8 +47,8 @@ export async function register(input) {
 }
 export async function logout() {
   await pending?.catch(() => {});
-  setSession(null);
   await auth.post("/auth/logout");
+  setSession(null);
 }
 api.interceptors.request.use((config) => {
   if (
@@ -56,6 +58,8 @@ api.interceptors.request.use((config) => {
   )
     throw Error("Expected an Express API path");
   if (session && !config.url.startsWith("/health"))
+    config.accountId = session.user.id;
+  if (session && config.accountId)
     config.headers.Authorization = "Bearer " + session.accessToken;
   return config;
 });
@@ -66,12 +70,19 @@ api.interceptors.response.use(undefined, async (error) => {
     !session ||
     !config?.headers.Authorization ||
     config.retried ||
-    config.url === "/auth/change-password"
+    error.response.data?.error === "Invalid credentials"
   )
     throw error;
   config.retried = true;
   if (config.headers.Authorization === "Bearer " + session.accessToken)
     await refresh();
+  if (session?.user.id !== config.accountId) throw error;
   return api(config);
 });
 export default api;
+export function updateUser(user) {
+  if (session?.user.id === user.id) setSession({ ...session, user });
+}
+export function clearSession() {
+  setSession(null);
+}
