@@ -1,12 +1,12 @@
 # Three-day development plan
 
-Only Phase 1 is implemented. Later phases are proposed milestones.
+Phases 1 and 2 are implemented. Later phases are proposed milestones.
 
 ## Day 1 — Foundation and reporting
 
 1. Initialize the three applications, design system, public overview and live connectivity checks.
-2. Design the MySQL schema and migrations for users, complaints, assignments and collections.
-3. Add authentication and enforce CITIZEN, WORKER and ADMIN permissions in Express.
+2. Build the MySQL schema, migrations, secure authentication, role checks, administration APIs and React session foundation.
+3. Build login and registration screens and connect protected citizen, worker and administrator navigation.
 4. Build citizen reporting with validated photo uploads, location and complaint tracking.
 
 ## Day 2 — Intelligence and review

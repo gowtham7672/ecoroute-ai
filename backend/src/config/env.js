@@ -8,7 +8,26 @@ const result = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]),
     PORT: port,
-    FRONTEND_URL: url,
+    FRONTEND_URL: url.refine((v) => new URL(v).origin === v),
+    JWT_ACCESS_SECRET: z
+      .string()
+      .trim()
+      .min(32)
+      .refine((v) => new Set(v).size >= 12),
+    JWT_ACCESS_EXPIRES_IN: z
+      .string()
+      .regex(/^([1-9]|[1-5][0-9]|60)m$/)
+      .default("15m"),
+    REFRESH_TOKEN_EXPIRES_DAYS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(90)
+      .default(7),
+    COOKIE_SECURE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     DB_HOST: required,
     DB_PORT: port,
     DB_USER: required,
@@ -25,3 +44,8 @@ if (!result.success) {
   );
 }
 export const env = result.data;
+if (
+  env.NODE_ENV === "production" &&
+  (!env.COOKIE_SECURE || !env.FRONTEND_URL.startsWith("https://"))
+)
+  throw Error("Production requires HTTPS and COOKIE_SECURE=true");

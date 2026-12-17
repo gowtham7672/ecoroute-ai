@@ -1,0 +1,262 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import mysql from "mysql2/promise";
+import jwt from "jsonwebtoken";
+import request from "supertest";
+import "dotenv/config";
+
+test(
+  "Phase 2 isolated MySQL",
+  { skip: process.env.TEST_MYSQL !== "1" },
+  async (t) => {
+    const random = () => randomBytes(32).toString("hex");
+    const name = "eco_test_" + random().slice(0, 20);
+    Object.assign(process.env, {
+      DB_NAME: name,
+      JWT_ACCESS_SECRET: random(),
+      NODE_ENV: "test",
+      ADMIN_NAME: "Test Admin",
+      ADMIN_EMAIL: "admin@example.org",
+      ADMIN_PASSWORD: "Az1" + random(),
+    });
+    const { env } = await import("./src/config/env.js");
+    const root = await mysql.createConnection({
+      host: env.DB_HOST,
+      port: env.DB_PORT,
+      user: env.DB_USER,
+      password: env.DB_PASSWORD,
+    });
+    try {
+      await root.query("CREATE DATABASE " + name);
+    } catch (error) {
+      await root.end();
+      throw error;
+    }
+    const { pool, query } = await import("./src/repositories/database.js");
+    t.after(async () => {
+      await pool.end();
+      try {
+        await root.query("DROP DATABASE " + name);
+      } finally {
+        await root.end();
+      }
+    });
+    const { migrate } = await import("./scripts/migrate.js");
+    const { seed } = await import("./scripts/seed.js");
+    const { admin } = await import("./scripts/admin.js");
+    const { app } = await import("./src/app.js");
+    const api = request(app);
+    const send = (path, body = {}, token, cookie, method = "post") => {
+      const r = api[method]("/api/" + path).set("Origin", env.FRONTEND_URL);
+      if (token) r.auth(token, { type: "bearer" });
+      if (cookie) r.set("Cookie", cookie);
+      return r
+        .send(body)
+        .expect((res) =>
+          assert.doesNotMatch(
+            res.text,
+            /password_hash|token_hash|passwordHash|tokenHash/,
+          ),
+        );
+    };
+    const get = (path, token) => send(path, {}, token, null, "get");
+    const patch = (path, body, token) => send(path, body, token, null, "patch");
+    const cookie = (r) => r.headers["set-cookie"][0].split(";")[0];
+    const login = async ({ email, password }) =>
+      await send("auth/login", { email, password }).expect(200);
+    const refresh = (c) => send("auth/refresh", {}, null, c);
+    const person = {
+      fullName: "Test Citizen",
+      email: "Person@example.org",
+      password: "Az1" + random(),
+    };
+    let citizen, manager, worker;
+    await t.test("repeat migrations and seeds, enforce checks", async () => {
+      await migrate();
+      await migrate();
+      await seed();
+      await seed();
+      for (const [table, n] of Object.entries({
+        wards: 5,
+        waste_bins: 10,
+        vehicles: 3,
+        bin_readings: 0,
+        bin_predictions: 0,
+        schema_migrations: 1,
+      }))
+        assert.equal((await query("SELECT COUNT(*) n FROM " + table))[0].n, n);
+      for (const sql of [
+        "UPDATE wards SET latitude=91",
+        "UPDATE waste_bins SET current_fill_level=-1",
+        "UPDATE vehicles SET capacity_kg=0",
+      ])
+        await assert.rejects(query(sql), {
+          code: "ER_CHECK_CONSTRAINT_VIOLATED",
+        });
+      await admin();
+      await assert.rejects(admin(), { code: "ER_DUP_ENTRY" });
+    });
+    await t.test("registration, validation, duplicate and origin", async () => {
+      await api
+        .post("/api/auth/register")
+        .set("Origin", "https://other.example")
+        .send(person)
+        .expect(403);
+      for (const changes of [
+        { password: "bad" },
+        { role: "ADMIN" },
+        { email: "bad" },
+      ])
+        await send("auth/register", { ...person, ...changes }).expect(400);
+      const r = await send("auth/register", person).expect(201);
+      assert.equal(r.body.data.user.role, "CITIZEN");
+      await send("auth/register", {
+        ...person,
+        email: person.email.toLowerCase(),
+      }).expect(409);
+    });
+    await t.test("login, JWT and permissions", async () => {
+      await send("auth/login", {
+        email: person.email,
+        password: "wrong",
+      }).expect(401);
+      citizen = await login(person);
+      assert.match(
+        citizen.headers["set-cookie"][0],
+        /HttpOnly.*SameSite=Strict/,
+      );
+      const token = citizen.body.data.accessToken;
+      await get("auth/me", token).expect(200);
+      await get("auth/me").expect(401);
+      for (const options of [{ expiresIn: -1 }, { algorithm: "HS384" }])
+        await get(
+          "auth/me",
+          jwt.sign(
+            { sub: String(citizen.body.data.user.id) },
+            env.JWT_ACCESS_SECRET,
+            options,
+          ),
+        ).expect(401);
+      await get("auth/me", token + "bad").expect(401);
+      await get("admin/users", token).expect(403);
+      await patch("auth/profile", { role: "ADMIN" }, token).expect(400);
+      await patch("auth/profile", { phone: "+919876543210" }, token).expect(
+        200,
+      );
+    });
+    await t.test(
+      "one refresh winner, logout and password revocation",
+      async () => {
+        const results = await Promise.all([
+          refresh(cookie(citizen)),
+          refresh(cookie(citizen)),
+        ]);
+        assert.deepEqual(results.map((x) => x.status).sort(), [200, 401]);
+        const fresh = cookie(results.find((r) => r.status === 200));
+        await send("auth/logout", {}, null, fresh).expect(204);
+        await refresh(fresh).expect(401);
+        const session = await login(person);
+        await patch(
+          "auth/change-password",
+          { currentPassword: person.password, newPassword: "Az2" + random() },
+          session.body.data.accessToken,
+        ).expect(204);
+        await refresh(cookie(session)).expect(401);
+      },
+    );
+    await t.test("admin worker transaction, lists and status", async () => {
+      manager = (
+        await login({
+          email: process.env.ADMIN_EMAIL,
+          password: process.env.ADMIN_PASSWORD,
+        })
+      ).body.data;
+      const token = manager.accessToken;
+      const wardId = (await get("wards", token).expect(200)).body.data[0].id;
+      const input = {
+        ...person,
+        email: "worker@example.org",
+        employeeCode: "E1",
+        wardId,
+      };
+      worker = (await send("admin/workers", input, token).expect(201)).body
+        .data;
+      await send(
+        "admin/workers",
+        { ...input, email: "rollback@example.org" },
+        token,
+      ).expect(409);
+      assert.equal(
+        (
+          await get(
+            "admin/users?role=WORKER&search=example&isActive=true",
+            token,
+          ).expect(200)
+        ).body.data.length,
+        1,
+      );
+      await get("admin/workers", token).expect(200);
+      await get("admin/users/" + worker.id, token).expect(200);
+      const session = await login(input);
+      const disable = (id) =>
+        patch("admin/users/" + id + "/status", { isActive: false }, token);
+      await disable(manager.user.id).expect(409);
+      await disable(worker.id).expect(200);
+      await get("auth/me", session.body.data.accessToken).expect(401);
+      await send("auth/login", {
+        email: input.email,
+        password: input.password,
+      }).expect(401);
+      await patch(
+        "admin/users/" + worker.id + "/status",
+        { isActive: true },
+        token,
+      ).expect(200);
+      await refresh(cookie(session)).expect(401);
+      assert.equal((await query("SELECT * FROM audit_logs")).length, 4);
+    });
+    await t.test(
+      "task target, self-match and expired session constraints",
+      async () => {
+        const [profile] = await query(
+          "SELECT id,ward_id FROM worker_profiles WHERE user_id=?",
+          [worker.id],
+        );
+        const [bin] = await query("SELECT id FROM waste_bins LIMIT 1");
+        const report = await query(
+          "INSERT INTO complaints(complaint_number,citizen_id,ward_id,title,description,latitude,longitude,address,location_type,status) VALUES('T1',?,?,'Test','Test',0,0,'Test','OTHER','OPEN')",
+          [citizen.body.data.user.id, profile.ward_id],
+        );
+        const check = { code: "ER_CHECK_CONSTRAINT_VIOLATED" };
+        await assert.rejects(
+          query(
+            "INSERT INTO duplicate_matches(complaint_id,matched_complaint_id,image_hash_distance,geographical_distance_m,time_difference_minutes,similarity_score,verification_status) VALUES(?,?,0,0,0,0,'PENDING')",
+            [report.insertId, report.insertId],
+          ),
+          check,
+        );
+        for (const pair of [
+          [null, null],
+          [report.insertId, bin.id],
+        ])
+          await assert.rejects(
+            query(
+              "INSERT INTO collection_tasks(task_number,worker_id,assigned_by,complaint_id,bin_id,priority_level,status,scheduled_at) VALUES('T1',?,?,?,?,'LOW','OPEN',UTC_TIMESTAMP())",
+              [profile.id, manager.user.id, ...pair],
+            ),
+            check,
+          );
+        const session = await login({
+          email: process.env.ADMIN_EMAIL,
+          password: process.env.ADMIN_PASSWORD,
+        });
+        await query(
+          "UPDATE refresh_tokens SET expires_at=UTC_TIMESTAMP() WHERE user_id=?",
+          [manager.user.id],
+        );
+        await refresh(cookie(session)).expect(401);
+      },
+    );
+  },
+);

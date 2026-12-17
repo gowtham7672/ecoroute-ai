@@ -2,6 +2,9 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 process.loadEnvFile(".env.example");
+process.env.JWT_ACCESS_SECRET = (await import("node:crypto"))
+  .randomBytes(32)
+  .toString("hex");
 process.env.AI_SERVICE_URL = "http://127.0.0.1:1";
 const { app } = await import("./src/app.js");
 const { pool } = await import("./src/repositories/database.js");

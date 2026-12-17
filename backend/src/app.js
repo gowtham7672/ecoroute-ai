@@ -1,3 +1,7 @@
+import { admin, wards } from "./controllers/admin.js";
+import { authenticate } from "./middleware/auth.js";
+import cookieParser from "cookie-parser";
+import { auth } from "./controllers/auth.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -9,11 +13,19 @@ import { errors } from "./middleware/errors.js";
 export const app = express();
 app.use(
   helmet(),
-  cors({ origin: env.FRONTEND_URL }),
+  cors({ origin: env.FRONTEND_URL, credentials: true }),
   morgan(":method :status :response-time ms"),
+  cookieParser(),
   express.json(),
 );
 app.use("/api/health", health);
+app.use((req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+app.use("/api/auth", auth);
+app.use("/api/admin", admin);
+app.get("/api/wards", authenticate, wards);
 app.use((req, res) =>
   res.status(404).json({ success: false, error: "Not found" }),
 );

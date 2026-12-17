@@ -1,0 +1,73 @@
+# MySQL 8.0.16+ database
+
+All application dates use UTC. Worker references point to profile IDs. Actors reference users. Keep the lower complaint ID first in duplicate pairs. Scores use percentages except confidence (0–1). Only session rows cascade on user deletion. Audit targets use entity_type and entity_id without a polymorphic foreign key.
+
+| Table | Purpose |
+| --- | --- |
+| users | Accounts and current permissions |
+| refresh_tokens | Hashed sessions |
+| wards | Service areas |
+| worker_profiles | Employee assignments |
+| vehicles | Fleet and optional assignment |
+| complaints | Citizen reports and priority rationale |
+| complaint_images | Photo references and fingerprints |
+| complaint_status_history | Report transitions |
+| ai_detections | Versioned image observations |
+| duplicate_matches | Candidate report pairs |
+| waste_bins | Virtual inventory |
+| bin_readings | Fill samples with provenance |
+| bin_predictions | Forecasts with provenance |
+| waste_hotspots | Ward clusters over time |
+| collection_tasks | Single target assignments |
+| task_evidence | Before and after photos |
+| task_status_history | Assignment transitions |
+| collection_routes | Daily vehicle plans |
+| route_stops | Ordered visits |
+| recycling_listings | Material offers |
+| recycling_requests | Pickup requests |
+| audit_logs | Administrative events |
+| schema_migrations | Applied filenames and UTC times |
+
+```mermaid
+erDiagram
+  users ||--o{ refresh_tokens : user_id
+  users ||--o| worker_profiles : user_id
+  wards ||--o{ worker_profiles : ward_id
+  worker_profiles |o--o{ vehicles : assigned_worker_id
+  users ||--o{ complaints : citizen_id
+  wards ||--o{ complaints : ward_id
+  users |o--o{ complaints : verified_by
+  complaints ||--o{ complaint_images : complaint_id
+  complaints ||--o{ complaint_status_history : complaint_id
+  users ||--o{ complaint_status_history : changed_by
+  complaint_images ||--o{ ai_detections : complaint_image_id
+  complaints ||--o{ duplicate_matches : complaint_id
+  complaints ||--o{ duplicate_matches : matched_complaint_id
+  wards ||--o{ waste_bins : ward_id
+  waste_bins ||--o{ bin_readings : bin_id
+  waste_bins ||--o{ bin_predictions : bin_id
+  wards ||--o{ waste_hotspots : ward_id
+  complaints |o--o{ collection_tasks : complaint_id
+  waste_bins |o--o{ collection_tasks : bin_id
+  worker_profiles ||--o{ collection_tasks : worker_id
+  users ||--o{ collection_tasks : assigned_by
+  collection_tasks ||--o{ task_evidence : task_id
+  users ||--o{ task_evidence : uploaded_by
+  collection_tasks ||--o{ task_status_history : task_id
+  users ||--o{ task_status_history : changed_by
+  worker_profiles ||--o{ collection_routes : worker_id
+  vehicles ||--o{ collection_routes : vehicle_id
+  users ||--o{ collection_routes : created_by
+  collection_routes ||--o{ route_stops : route_id
+  collection_tasks ||--o{ route_stops : task_id
+  users ||--o{ recycling_listings : citizen_id
+  wards ||--o{ recycling_listings : ward_id
+  recycling_listings ||--o{ recycling_requests : listing_id
+  users ||--o{ recycling_requests : requested_by
+  worker_profiles |o--o{ recycling_requests : assigned_worker_id
+  users ||--o{ audit_logs : user_id
+```
+
+## Recovery
+
+Back up before applying migrations. Run one migration process at a time. Files contain simple semicolon-separated SQL statements. MySQL commits DDL implicitly. After failure inspect SHOW CREATE TABLE and schema_migrations against the reported file and statement. Restore a verified backup or manually complete missing statements in order, verify all definitions and record the filename in schema_migrations only after full verification. Resume db:migrate. Never rerun partial DDL blindly or edit recorded files.
