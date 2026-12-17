@@ -8,7 +8,21 @@ export async function browserChecks(app, env, person) {
   const server = app.listen(env.PORT);
   try {
     const page = await browser.newPage();
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(10000);
+    page.on("dialog", (d) => d.accept());
+    const photo = {
+      name: "test.png",
+      mimeType: "image/png",
+      buffer: await (
+        await import("sharp")
+      )
+        .default({
+          create: { width: 40, height: 40, channels: 3, background: "green" },
+        })
+        .png()
+        .toBuffer(),
+    };
+    const upload = () => page.locator("input[type=file]").setInputFiles(photo);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const go = (path) =>
@@ -60,7 +74,24 @@ export async function browserChecks(app, env, person) {
     await at("/login");
     await login(person.email, "citizen");
     await page.reload();
+    await click("Report waste");
+    await fill({
+      title: "Street cleanup",
+      description: "Collection requested",
+      address: "Test address",
+      latitude: "17.4",
+      longitude: "78.5",
+    });
+    await page.locator("[name=wardId]").selectOption({ index: 1 });
+    await upload();
+    await page.getByText("Remove photo 1").waitFor();
+    await widths();
+    await click("Submit Complaint");
+    await page.getByText("Status timeline").waitFor();
+    await page.locator('img[alt="Reported waste"]').waitFor();
+    await widths();
     await click("Nearby bins");
+    await page.getByRole("columnheader", { name: "Fill" }).waitFor();
     await page.locator(".leaflet-marker-icon").first().waitFor();
     assert.equal(await page.locator(".leaflet-marker-icon").count(), 10);
     await widths();
@@ -108,6 +139,22 @@ export async function browserChecks(app, env, person) {
     await page.getByRole("columnheader", { name: "Fill" }).waitFor();
     await page.locator("tbody tr").first().waitFor();
     assert.equal(await page.locator("tbody tr").count(), 10);
+    await click("Create bin");
+    await fill({
+      code: "BIN-QA",
+      name: "Collection point",
+      capacity: "75",
+      fill: "32",
+      latitude: "17.4",
+      longitude: "78.5",
+    });
+    await page.locator("dialog [name=wardId]").selectOption({ index: 1 });
+    await click("Save bin");
+    const testBin = page.locator("tbody tr").filter({ hasText: "BIN-QA" });
+    await testBin.getByText("Edit").click();
+    await fill({ fill: "54" });
+    await click("Save bin");
+    await testBin.getByText(/54%/).waitFor();
     await click("Workers");
     await click("Create worker");
     const email = "staff@example.org";
@@ -123,15 +170,63 @@ export async function browserChecks(app, env, person) {
       .getByRole("button", { name: "Create worker" })
       .click();
     await page.getByText(email).waitFor();
+    await go("/admin/complaints");
+    await click("View details");
+    await click("Verify complaint");
+    await page.locator("[name=workerId]").selectOption({ index: 1 });
+    await fill({
+      scheduledAt: new Date(Date.now() + 172800000).toISOString().slice(0, 16),
+    });
+    await click("Assign Worker");
+    await page.getByText("View assigned task").waitFor();
+    await go("/admin/tasks");
+    await page.getByLabel("Target type").selectOption("Active bin");
+    await page.getByLabel("Collection target").selectOption({ index: 1 });
+    await page.locator("[name=workerId]").selectOption({ index: 1 });
+    await fill({
+      scheduledAt: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
+    });
+    await click("Assign Worker");
+    await page.locator("tbody tr").nth(1).waitFor();
+    await widths();
     await logout();
     await login(email, "worker");
     await page.getByText(/STAFF-1/).waitFor();
+    await go("/worker/tasks");
+    await page
+      .locator("article")
+      .filter({ hasText: "Street cleanup" })
+      .getByText("View details")
+      .click();
+    await click("Start Collection");
+    await upload();
+    await click("Upload before photo");
+    await page.getByText("Upload after photo").waitFor();
+    await upload();
+    await click("Upload after photo");
+    await fill({ collectedWasteKg: "2.75" });
+    await widths();
+    await click("Complete Task");
+    await page.getByText(/2.75 kg/).waitFor();
+    await go("/worker/evidence");
+    await page.locator('img[alt="after collection"]').waitFor();
+    await widths();
     await page.setViewportSize({ width: 360, height: 740 });
     await page.getByLabel("Open navigation").click();
     await page.keyboard.press("Escape");
     await page.locator("dialog").waitFor({ state: "hidden" });
     await go("/admin/users");
     await at("/403");
+    await page.setViewportSize({ width: 1366, height: 860 });
+    await go("/worker/history");
+    await click("View details");
+    await logout();
+    await login(person.email, "citizen", next);
+    await go("/citizen/complaints");
+    await click("View details");
+    await page.getByText("RESOLVED", { exact: true }).first().waitFor();
+    for (const stage of ["before", "after"])
+      await page.locator('img[alt="' + stage + ' collection"]').waitFor();
     assert.deepEqual(errors, []);
   } finally {
     server.close();

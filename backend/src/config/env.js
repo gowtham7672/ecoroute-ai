@@ -8,6 +8,8 @@ const result = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]),
     PORT: port,
+    UPLOAD_DIR: required.default("uploads"),
+    MAX_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(5).default(5),
     FRONTEND_URL: url.refine((v) => new URL(v).origin === v),
     JWT_ACCESS_SECRET: z
       .string()

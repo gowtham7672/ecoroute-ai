@@ -27,24 +27,29 @@ import Overview, { Planned } from "./pages/Overview";
 import DashboardLayout from "./layouts/Dashboard";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { PageHeader, Spinner } from "./components/ui";
+const Collections = lazy(() => import("./pages/Collections"));
+const Report = lazy(() =>
+  import("./components/CollectionForms").then((m) => ({ default: m.Report })),
+);
 const Inventory = lazy(() => import("./pages/Inventory"));
-const complaints = ["Complaints", ClipboardList],
+const complaints = ["Complaints", ClipboardList, <Collections />],
   routes = ["Routes", Map],
   recycling = ["Recycling", Recycle];
 const roles = {
   CITIZEN: {
-    "report-waste": ["Report waste", Plus],
+    "report-waste": ["Report waste", Plus, <Report />],
     complaints,
     "nearby-bins": ["Nearby bins", MapPin, <Inventory map />],
     recycling,
   },
   WORKER: {
-    tasks: ["Tasks", ClipboardList],
+    tasks: ["Tasks", ClipboardList, <Collections task />],
     routes,
-    evidence: ["Evidence", Camera],
-    history: ["History", History],
+    evidence: ["Evidence", Camera, <Collections task mode="evidence" />],
+    history: ["History", History, <Collections task mode="history" />],
   },
   ADMIN: {
+    tasks: ["Tasks", ClipboardList, <Collections task />],
     users: ["Users", Users, <Directory />],
     workers: ["Workers", HardHat, <Directory workers />],
     complaints,
@@ -102,7 +107,9 @@ export default function App() {
             {Object.entries(pages).map(([slug, [, , element]]) => (
               <Route
                 key={slug}
-                path={slug}
+                path={
+                  ["complaints", "tasks"].includes(slug) ? slug + "/:id?" : slug
+                }
                 element={
                   <Suspense key={slug} fallback={<Spinner />}>
                     {element ?? <Planned slug={slug} />}

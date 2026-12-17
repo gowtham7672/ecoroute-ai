@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -8,14 +11,18 @@ import "dotenv/config";
 
 test(
   process.env.TEST_BROWSER === "1"
-    ? "Phase 3 browser workflows"
+    ? "Phase 4 browser workflows"
     : "Isolated MySQL workflows",
   { skip: process.env.TEST_MYSQL !== "1" },
   async (t) => {
     const random = () => randomBytes(32).toString("hex");
     const name = "eco_test_" + random().slice(0, 20);
+    const uploads = await mkdtemp(join(tmpdir(), "eco-upload-"));
+    t.after(() => rm(uploads, { recursive: true, force: true }));
     Object.assign(process.env, {
       DB_NAME: name,
+      UPLOAD_DIR: uploads,
+      MAX_IMAGE_SIZE_MB: "5",
       JWT_ACCESS_SECRET: random(),
       NODE_ENV: "test",
       ADMIN_NAME: "Test Admin",
@@ -57,7 +64,7 @@ test(
         .send(body)
         .expect((res) =>
           assert.doesNotMatch(
-            res.text,
+            res.text ?? res.body.toString(),
             /password_hash|token_hash|passwordHash|tokenHash/,
           ),
         );
@@ -92,7 +99,7 @@ test(
         vehicles: 3,
         bin_readings: 0,
         bin_predictions: 0,
-        schema_migrations: 1,
+        schema_migrations: 2,
       }))
         assert.equal((await query("SELECT COUNT(*) n FROM " + table))[0].n, n);
       for (const sql of [
@@ -246,6 +253,20 @@ test(
       ).expect(200);
       await refresh(cookie(session)).expect(401);
       assert.equal((await query("SELECT * FROM audit_logs")).length, 4);
+    });
+    const { checks } = await import("./scripts/collection-checks.js");
+    await checks({
+      t,
+      api,
+      query,
+      env,
+      manager,
+      citizen,
+      person,
+      login,
+      get,
+      send,
+      patch,
     });
     await t.test(
       "task target, self-match and expired session constraints",

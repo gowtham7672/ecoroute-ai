@@ -1,3 +1,6 @@
+import { complaints } from "./controllers/complaints.js";
+import { tasks } from "./controllers/tasks.js";
+import { operations } from "./controllers/operations.js";
 import { admin, wards, bins, assignment } from "./controllers/admin.js";
 import { authenticate, authorize } from "./middleware/auth.js";
 import cookieParser from "cookie-parser";
@@ -33,6 +36,7 @@ app.get(
   authorize("WORKER"),
   assignment,
 );
+app.use("/api", authenticate, complaints, tasks, operations);
 app.use((req, res) =>
   res.status(404).json({ success: false, error: "Not found" }),
 );

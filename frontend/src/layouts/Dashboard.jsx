@@ -105,8 +105,8 @@ export default function DashboardLayout({ pages }) {
   const path = useLocation()
     .pathname.split("/")
     .filter(Boolean)
-    .at(-1)
-    .toLowerCase();
+    .at(1)
+    ?.toLowerCase();
   const title = pages[path]?.[0] ?? "Dashboard";
   function links(small) {
     return (

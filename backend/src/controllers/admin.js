@@ -118,7 +118,7 @@ admin.patch("/users/:id/status", async (req, res) => {
 export async function bins(req, res) {
   res.json({
     success: true,
-    data: await query(`SELECT b.id,b.name,b.bin_code AS code,w.name AS ward,b.latitude,b.longitude,
+    data: await query(`SELECT b.id,b.name,b.bin_code AS code,b.ward_id wardId,b.fill_source fillSource,b.last_collected_at lastCollectedAt,EXISTS(SELECT 1 FROM collection_tasks t WHERE t.active_target=CONCAT('B',b.id)) activeTask,w.name AS ward,b.latitude,b.longitude,
  b.capacity_kg AS capacity,b.current_fill_level AS fill,b.waste_type AS type,b.status,b.is_demo AS isDemo
  FROM waste_bins b JOIN wards w ON w.id=b.ward_id ORDER BY b.id`),
   });

@@ -1,3 +1,4 @@
+import { Activity } from "../components/Activity";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -14,37 +15,12 @@ import { Card, Badge, StatCard } from "../components/ui";
 import { Load } from "../hooks/data";
 import { useAuth } from "../context/AuthContext";
 export const plans = {
-  "report-waste": [
-    [
-      "Report waste",
-      4,
-      "Add a photo, mark the location and describe the waste.",
-    ],
-  ],
-  complaints: [
-    ["Complaint tracking", 4, "Follow review, assignment and cleanup updates."],
-  ],
-  tasks: [
-    [
-      "Assigned tasks",
-      4,
-      "Review pickup addresses, instructions and scheduled times.",
-    ],
-    ["Task status", 4, "Track work from assignment to completion."],
-  ],
   routes: [
     [
       "Collection route map",
       9,
       "View optimized stops and directions for each collection run.",
     ],
-  ],
-  history: [
-    ["Collection history", 4, "Review completed tasks by date and location."],
-  ],
-  evidence: [
-    ["Before collection", 4, "Record the site before pickup."],
-    ["After collection", 4, "Document the cleared site for review."],
   ],
   recycling: [
     [
@@ -171,12 +147,8 @@ function Admin() {
           ["vehicles", Truck, "Vehicles"],
         ]}
       />
+      <Activity />
       <div className="panels">
-        <FeatureStatus
-          title="Complaint overview"
-          phase={4}
-          copy="Review incoming reports and cleanup progress."
-        />
         <FeatureStatus
           title="AI insights"
           phase="5–8"
@@ -206,20 +178,7 @@ export default function Overview() {
             </Card>
           )}
         </Load>
-        <div className="panels">
-          {[
-            "Assigned tasks",
-            "Today’s collection schedule",
-            "Recent activity",
-          ].map((title) => (
-            <FeatureStatus
-              key={title}
-              title={title}
-              phase={4}
-              copy="Collection records will appear when task operations launch."
-            />
-          ))}
-        </div>
+        <Activity />
         <Planned slug="routes" />
       </div>
     );
@@ -227,24 +186,13 @@ export default function Overview() {
     <div className="stack">
       <Shortcuts
         items={[
-          ["report-waste", Plus, "Report waste · Phase 4"],
+          ["report-waste", Plus, "Report waste"],
           ["nearby-bins", MapPin, "Nearby bins"],
           ["recycling", Recycle, "Recycling · Phase 10"],
         ]}
       />
       <h2>My complaints</h2>
-      <div className="panels">
-        {["Open reports", "Resolved reports", "Recent activity"].map(
-          (title) => (
-            <FeatureStatus
-              key={title}
-              title={title}
-              phase={4}
-              copy="Tracking starts when reporting opens."
-            />
-          ),
-        )}
-      </div>
+      <Activity />
       <section className="rounded-2xl bg-primary p-6 text-white">
         <Recycle />
         <h2>Help your community recycle</h2>Keep paper and cardboard dry.

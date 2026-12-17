@@ -71,3 +71,13 @@ erDiagram
 ## Recovery
 
 Back up before applying migrations. Run one migration process at a time. Files contain simple semicolon-separated SQL statements. MySQL commits DDL implicitly. After failure inspect SHOW CREATE TABLE and schema_migrations against the reported file and statement. Restore a verified backup or manually complete missing statements in order, verify all definitions and record the filename in schema_migrations only after full verification. Resume db:migrate. Never rerun partial DDL blindly or edit recorded files.
+
+## Phase 4 migration
+
+Run `npm run db:migrate --prefix backend` on the existing schema. Migration `002_collections.sql` leaves 001 intact. Back up before changing a populated installation. Before upgrading check for duplicate unfinished tasks on a target and repeated evidence stages per task. Resolve conflicts without deleting history before applying the unique constraints.
+
+- The generated collection_tasks.active_target is C plus complaint ID or B plus bin ID. It is NULL for completed or cancelled tasks. A unique index prevents concurrent active assignments while allowing repeat visits after completion. The original exclusive target check remains. Additional indexes cover worker schedules, task states and complaint review.
+- The complaint flow is OPEN → VERIFIED → ASSIGNED → IN_PROGRESS → RESOLVED or OPEN → REJECTED. rejection_reason is citizen-visible. priority_level and priority_explanation record manual selection or the assignment default. No priority score is generated.
+- Tasks flow from ASSIGNED through IN_PROGRESS to COMPLETED. Express locks the target or task and enforces transitions in transactions with corresponding history. Worker IDs reference worker_profiles. uploaded_by and changed_by reference users. Evidence is unique per task and stage. Work notes are private to the assigned worker and administrators.
+- Both photo tables add size_bytes, width and height for the stored WebP. Existing storage_path holds a private relative key. Back up the configured private storage with the database.
+- waste_bins.fill_source records MANUAL edits and COLLECTION resets separately from is_demo. Unknown fill may be NULL. No reading series, predictions or historical simulations are inserted.

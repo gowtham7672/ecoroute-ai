@@ -77,12 +77,12 @@ const roles = [
   [
     Truck,
     "Workers",
-    "Review assigned stops, follow collection routes and record completed work.",
+    "Review assigned stops, check pickup locations and record completed work.",
   ],
   [
     Landmark,
     "Administrators",
-    "Review flagged reports, dispatch teams and monitor service quality.",
+    "Verify citizen reports, dispatch teams and monitor service quality.",
   ],
 ];
 function Cards({ items }) {
@@ -181,24 +181,25 @@ export default function Home() {
           <h2>Planned capabilities</h2>
           <p className="mb-8">
             These nine features are planned for future releases. Accounts, role
-            dashboards and the bin map are available today.
+            dashboards, reporting, task management and the bin map are available
+            today.
           </p>
           <Cards items={features} />
         </section>
         <section id="roles" className="bg-white">
           <div className="wrap py-16">
-            <small>Planned responsibilities</small>
+            <small>Service roles</small>
             <h2 className="mb-8">One platform for three teams</h2>
             <Cards items={roles} />
           </div>
         </section>
         <section id="process" className="wrap py-16">
-          <small>Proposed workflow</small>
+          <small>Collection workflow</small>
           <h2>How it works</h2>
           <ol className="grid md:grid-cols-3 gap-8 mt-6">
             {[
               "A citizen submits a photo and marks the location.",
-              "An administrator reviews the analysis and assigns a collection team.",
+              "An administrator reviews the report and assigns a collection team.",
               "A worker completes the pickup and updates the report.",
             ].map((text, i) => (
               <li key={text}>
@@ -225,7 +226,7 @@ export default function Home() {
       <footer className="bg-white border-t border-line">
         <div className="wrap flex items-center gap-6 justify-between flex-wrap py-8">
           <Brand />
-          <p>Phase 3 · Municipal services</p>
+          <p>Phase 4 · Municipal services</p>
           <a href="#overview">Back to top ↑</a>
         </div>
       </footer>

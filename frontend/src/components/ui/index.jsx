@@ -124,10 +124,10 @@ export const Tooltip = ({ children, text }) => (
     </span>
   </span>
 );
-export const ProgressBar = ({ value }) => (
+export const ProgressBar = ({ value, label = "Fill level" }) => (
   <progress
     className="w-20 accent-primary"
-    aria-label="Fill level"
+    aria-label={label}
     value={value}
     max="100"
   />

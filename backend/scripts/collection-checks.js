@@ -1,0 +1,286 @@
+import { pool } from "../src/repositories/database.js";
+import assert from "node:assert/strict";
+import sharp from "sharp";
+import { readdir } from "node:fs/promises";
+export async function checks({
+  t,
+  api,
+  query,
+  env,
+  manager,
+  citizen,
+  person,
+  login,
+  get,
+  send,
+  patch,
+}) {
+  const a = manager.accessToken,
+    c = citizen.body.data.accessToken;
+  const [profile] = await query(
+    "SELECT id,ward_id wardId FROM worker_profiles",
+  );
+  const wardId = profile.wardId;
+  const w = (await login({ ...person, email: "worker@example.org" })).body.data
+    .accessToken;
+  const other = { ...person, email: "else@example.org" };
+  await send("auth/register", other).expect(201);
+  const stranger = (await login(other)).body.data.accessToken;
+  const second = {
+    ...person,
+    email: "another@example.org",
+    wardId,
+    employeeCode: "WK2",
+  };
+  await send("admin/workers", second, a).expect(201);
+  const outsider = (await login(second)).body.data.accessToken;
+  const png = await sharp({
+    create: { width: 40, height: 30, channels: 3, background: "green" },
+  })
+    .png()
+    .toBuffer();
+  const report = (fields = {}, file = png) => {
+    const r = api
+      .post("/api/complaints")
+      .auth(c, { type: "bearer" })
+      .field({
+        wardId,
+        title: "Collection needed",
+        description: "Roadside pile",
+        address: "Test location",
+        latitude: 17,
+        longitude: 78,
+        locationType: "STREET",
+        ...fields,
+      });
+    return file ? r.attach("images", file, "photo.png") : r;
+  };
+  const files = () =>
+    readdir(env.UPLOAD_DIR, { recursive: true }).then((r) =>
+      r.filter((p) => p.endsWith(".webp")).sort(),
+    );
+  let key, img, task, binId;
+  await t.test(
+    "invalid uploads, location, ward, ownership fields and cleanup",
+    async () => {
+      await report({}, null).expect(400);
+      await report()
+        .attach("images", png.subarray(0, 12), "broken.png")
+        .expect(400);
+      await report({}, Buffer.from("executable")).expect(400);
+      await report({}, Buffer.alloc(5242881)).expect(400);
+      await report({ latitude: 91 }).expect(400);
+      await report({ citizenId: 1 }).expect(400);
+      await report({ wardId: 99999 }).expect(400);
+      await report()
+        .attach("images", png, "2.png")
+        .attach("images", png, "3.png")
+        .attach("images", png, "4.png")
+        .expect(400);
+      assert.deepEqual(await files(), []);
+    },
+  );
+  await t.test(
+    "history failure rolls back report, metadata and disk writes",
+    async () => {
+      await pool.query(
+        "CREATE TRIGGER reject_history BEFORE INSERT ON complaint_status_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test'",
+      );
+      try {
+        await report().expect(500);
+      } finally {
+        await pool.query("DROP TRIGGER reject_history");
+      }
+      assert.equal((await query("SELECT * FROM complaints")).length, 0);
+      assert.deepEqual(await files(), []);
+    },
+  );
+  await t.test("report access and review", async () => {
+    const row = (
+      await report()
+        .attach("images", await sharp(png).jpeg().toBuffer(), "test.jpg")
+        .attach("images", await sharp(png).webp().toBuffer(), "test.webp")
+        .expect(201)
+    ).body.data;
+    assert.equal(row.images.length, 3);
+    key = row.id;
+    img = "complaints/" + key + "/images/" + row.images[0].id;
+    assert.equal(row.status, "OPEN");
+    await get(img).expect(401);
+    await get(img, c).expect("Content-Type", /webp/).expect(200);
+    for (const path of [
+      img,
+      "complaints/" + key,
+      "complaints/" + key + "/history",
+    ])
+      await get(path, stranger).expect(404);
+    await get(img, w).expect(404);
+    await get("complaints/my?search=needed&status=OPEN", c).expect(200);
+    await patch("admin/complaints/" + key + "/verify", {}, c).expect(403);
+    await patch("admin/complaints/" + key + "/verify", {}, a).expect(200);
+    await patch("admin/complaints/" + key + "/verify", {}, a).expect(409);
+    await patch(
+      "admin/complaints/" + key + "/priority",
+      { priority: "HIGH" },
+      a,
+    ).expect(200);
+    const reject = (await report().expect(201)).body.data.id;
+    await patch("admin/complaints/" + reject + "/reject", {}, a).expect(400);
+    await patch(
+      "admin/complaints/" + reject + "/reject",
+      { reason: "Outside service area" },
+      a,
+    ).expect(200);
+    assert.equal(
+      (await get("complaints/" + reject, c)).body.data.rejectionReason,
+      "Outside service area",
+    );
+  });
+  const assign = (target) =>
+    send(
+      "admin/tasks",
+      {
+        ...target,
+        workerId: profile.id,
+        scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+      },
+      a,
+    );
+  await t.test(
+    "worker eligibility, bin updates, concurrent assignment",
+    async () => {
+      await get("admin/eligible-workers?wardId=" + wardId, a).expect(200);
+      binId = (
+        await send(
+          "admin/bins",
+          {
+            wardId,
+            name: "Test",
+            code: "TEST",
+            latitude: 0,
+            longitude: 0,
+            capacity: 50,
+            type: "DRY",
+            status: "ACTIVE",
+          },
+          a,
+        ).expect(201)
+      ).body.data.id;
+      await patch("admin/bins/" + binId, { fill: 101 }, a).expect(400);
+      await patch("admin/bins/" + binId, { fill: 85 }, a).expect(200);
+      await patch(
+        "admin/bins/" + binId + "/status",
+        { status: "ACTIVE" },
+        a,
+      ).expect(200);
+      await assign({ binId, complaintId: key }).expect(400);
+      const [otherWard] = await query(
+        "SELECT id FROM waste_bins WHERE ward_id<>? LIMIT 1",
+        [wardId],
+      );
+      await assign({ binId: otherWard.id }).expect(409);
+      await query(
+        "UPDATE worker_profiles SET availability_status='OFFLINE' WHERE id=?",
+        [profile.id],
+      );
+      try {
+        await assign({ binId }).expect(409);
+      } finally {
+        await query(
+          "UPDATE worker_profiles SET availability_status='AVAILABLE' WHERE id=?",
+          [profile.id],
+        );
+      }
+      for (const target of [{ binId }, { complaintId: key }]) {
+        const results = await Promise.all([assign(target), assign(target)]);
+        assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+        task = results.find((r) => r.status === 201).body.data.id;
+      }
+      await get("admin/tasks", a).expect(200);
+      await get("worker/tasks", w).expect(200);
+      await get(img, w).expect(200);
+      await get(img, outsider).expect(404);
+    },
+  );
+  await t.test(
+    "task access, evidence ordering, completion, resolution and summaries",
+    async () => {
+      const path = "worker/tasks/" + task;
+      const evidence = (type) =>
+        api
+          .post("/api/" + path + "/evidence")
+          .auth(w, { type: "bearer" })
+          .field("evidenceType", type)
+          .attach("image", png, "test.png");
+      const complete = () =>
+        patch(
+          path + "/complete",
+          { collectedWasteKg: 12.75, notes: "internal" },
+          w,
+        );
+      await get(path, outsider).expect(404);
+      await patch(path + "/start", {}, outsider).expect(404);
+      await complete().expect(409);
+      await patch(path + "/start", {}, w).expect(200);
+      await patch(path + "/start", {}, w).expect(409);
+      await complete().expect(409);
+      const before = await files();
+      await evidence("AFTER").expect(409);
+      assert.deepEqual(await files(), before);
+      const proof =
+        "tasks/" +
+        task +
+        "/evidence/" +
+        (await evidence("BEFORE").expect(201)).body.data.beforeId;
+      await get(proof, c).expect(404);
+      await evidence("AFTER").expect(201);
+      await complete().expect(200);
+      await complete().expect(409);
+      await get(proof, c).expect(200);
+      await get(proof, stranger).expect(404);
+      await get(proof, outsider).expect(404);
+      assert.equal((await get(path + "/history", w)).body.data.length, 3);
+      const row = (await get("complaints/" + key, c)).body.data;
+      assert.equal(row.status, "RESOLVED");
+      assert.equal(row.history.length, 5);
+      assert.ok(!JSON.stringify(row).includes("internal"));
+      for (const [token, k, v] of [
+        [c, "resolved", 1],
+        [w, "kilograms", 12.75],
+        [a, "activeTasks", 1],
+      ])
+        assert.equal(
+          Number(
+            (await get("operations/summary", token).expect(200)).body.data[k],
+          ),
+          v,
+        );
+    },
+  );
+  await t.test(
+    "bin collection releases the target and records the manual reset",
+    async () => {
+      const row = (await get("admin/tasks?status=ASSIGNED", a).expect(200)).body
+        .data[0];
+      const path = "worker/tasks/" + row.id;
+      assert.equal(row.binId, binId);
+      await patch("admin/bins/" + binId, { fill: 10 }, a).expect(409);
+      await patch(path + "/start", {}, w).expect(200);
+      for (const stage of ["BEFORE", "AFTER"]) {
+        await api
+          .post("/api/" + path + "/evidence")
+          .auth(w, { type: "bearer" })
+          .field("evidenceType", stage)
+          .attach("image", png, "proof.png")
+          .expect(201);
+      }
+      await patch(path + "/complete", { collectedWasteKg: 0 }, w).expect(400);
+      await patch(path + "/complete", { collectedWasteKg: 5 }, w).expect(200);
+      const bin = (await get("bins", c)).body.data.find((b) => b.id === binId);
+      assert.equal(bin.fillSource, "COLLECTION");
+      assert.ok(bin.lastCollectedAt);
+      assert.equal(Number(bin.fill), 0);
+      await assign({ binId }).expect(201);
+    },
+  );
+}

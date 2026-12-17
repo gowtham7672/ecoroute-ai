@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { BinForm, Assign } from "../components/CollectionForms";
+import { Modal, Button } from "../components/ui";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import { divIcon } from "leaflet";
 import { Load } from "../hooks/data";
@@ -18,7 +21,8 @@ const fill = (r) =>
     "No reading"
   ) : (
     <>
-      <ProgressBar value={Number(r.fill)} /> {Number(r.fill)}%
+      <ProgressBar value={Number(r.fill)} /> {Number(r.fill)}%{" "}
+      {r.fillSource ?? "Source unknown"}
     </>
   );
 function BinMap({ rows }) {
@@ -58,6 +62,13 @@ function BinMap({ rows }) {
   );
 }
 export default function Inventory({ vehicles, map }) {
+  const [edit, set] = useState(null),
+    [version, reload] = useState(0);
+  const done = () => {
+    set(null);
+    reload(version + 1);
+  };
+  const manage = !map && !vehicles;
   const columns = vehicles
     ? {
         Registration: (r) => r.registration,
@@ -71,7 +82,31 @@ export default function Inventory({ vehicles, map }) {
       };
   return (
     <Card>
-      <Load url={vehicles ? "/admin/vehicles" : "/bins"}>
+      {manage && (
+        <Button className="action mb-5" onClick={() => set({ row: {} })}>
+          Create bin
+        </Button>
+      )}
+      {edit && (
+        <Modal
+          open
+          title={
+            edit.assign
+              ? "Schedule collection"
+              : edit.row.id
+                ? "Edit bin"
+                : "New bin"
+          }
+          onClose={() => set(null)}
+        >
+          {edit.assign ? (
+            <Assign row={edit.row} bin done={done} />
+          ) : (
+            <BinForm row={edit.row} done={done} />
+          )}
+        </Modal>
+      )}
+      <Load key={version} url={vehicles ? "/admin/vehicles" : "/bins"}>
         {(rows) => (
           <>
             {map && <BinMap rows={rows} />}
@@ -83,6 +118,31 @@ export default function Inventory({ vehicles, map }) {
                 Type: (r) => r.type,
                 Capacity: (r) => Number(r.capacity) + " kg",
                 Status: (r) => r.status,
+                ...(manage
+                  ? {
+                      Actions: (row) =>
+                        row.activeTask ? (
+                          <Badge>Collection active</Badge>
+                        ) : (
+                          <div className="flex gap-3">
+                            <button
+                              className="textlink"
+                              onClick={() => set({ row })}
+                            >
+                              Edit
+                            </button>
+                            {row.status === "ACTIVE" && (
+                              <button
+                                className="textlink"
+                                onClick={() => set({ row, assign: true })}
+                              >
+                                Assign Worker
+                              </button>
+                            )}
+                          </div>
+                        ),
+                    }
+                  : {}),
               }}
             />
           </>

@@ -1,13 +1,13 @@
 # Three-day development plan
 
-Phases 1 through 3 are implemented. Later phases are proposed milestones.
+Phases 1 through 4 are implemented. Later phases are proposed milestones.
 
 ## Day 1 — Foundation and reporting
 
 1. Initialize the three applications, design system, public overview and live connectivity checks.
 2. Build the MySQL schema, migrations, secure authentication, role checks, administration APIs and React session foundation.
 3. Completed login, registration, role dashboards, profiles, administration, inventory and the demonstration bin map. Future screens display their planned capabilities.
-4. Build citizen reporting with validated photo uploads, location, complaint tracking and worker task operations including evidence and history.
+4. Completed citizen reporting with validated photos, location and tracking, administrator verification and manual priority, virtual bin editing, worker task assignment, before/after evidence, collection weights, status history and role summaries.
 
 ## Day 2 — Intelligence and review
 

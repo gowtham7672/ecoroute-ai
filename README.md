@@ -2,7 +2,7 @@
 
 AI-powered smart waste management and municipal intelligence platform
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Reporting and AI remain planned. No hardware is required.
+Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. AI remains planned. No hardware is required.
 
 [Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
 
@@ -116,7 +116,7 @@ curl -i http://127.0.0.1:8000/health
 
 Health tests mock database outcomes. TEST_MYSQL=1 also runs Supertest against a randomly named disposable database on the configured MySQL server. Use a local test account with CREATE DATABASE and DROP privileges. Cleanup drops only the database created by that run. Use the live database probe to verify credentials. For production use NODE_ENV=production and npm start in backend. Serve frontend/dist with an SPA fallback to index.html. The development status route is excluded from the production build.
 
-## Phase 3 routes and verification
+## Application routes and verification
 
 Use `VITE_API_BASE_URL=http://localhost:5000/api` in frontend/.env and `FRONTEND_URL=http://localhost:5173` in backend/.env. Use localhost for both browser origins. The public pages are /, /login and /register. /403 handles role mismatches and unmatched URLs show 404. /system-status remains development-only.
 
@@ -124,9 +124,9 @@ App.jsx generates routes and sidebar links from the same role configuration. Eac
 
 | Prefix | Additional working paths | Planned screens |
 | --- | --- | --- |
-| /citizen | nearby-bins | report-waste, complaints, recycling |
-| /worker | Assignment and availability on dashboard | tasks, routes, evidence, history |
-| /admin | users, workers, bins, vehicles | complaints, routes, ai-insights, hotspots, recycling, analytics, settings |
+| /citizen | nearby-bins, report-waste, complaints, complaints/:id | recycling |
+| /worker | tasks, tasks/:id, evidence, history | routes |
+| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id | routes, ai-insights, hotspots, recycling, analytics, settings |
 
 Read-only Express routes use the existing Bearer middleware.
 
@@ -145,7 +145,66 @@ OpenStreetMap supplies map tiles. The map fits stored bin coordinates without re
 2. Register a citizen, try the same email again, then log in. Reload the dashboard, open Nearby bins and compare the ten demo markers with their table rows. Visit /admin/users and check for 403.
 3. Edit the profile, clear the phone, change the password and log back in with the new password. Log out and reload.
 4. Log in as administrator. Compare counts with MySQL, search and filter Users, inspect details, deactivate and reactivate a test citizen. Check the inventory tables. Create a worker with a unique code and a seeded ward.
-5. Log in as the worker. Check ward and availability, verify admin access is denied and inspect planned task pages. Check Tab focus, Escape dismissal, sidebar collapse and mobile drawer. At narrow widths scroll tables within their cards.
+5. Log in as the worker. Check ward and availability, verify admin access is denied and inspect assigned tasks. Check Tab focus, Escape dismissal, sidebar collapse and mobile drawer. At narrow widths scroll tables within their cards.
+
+## Phase 4 reporting and collection
+
+Phase 4 connects citizen reports, administrative review, virtual bins and worker collections. Install backend dependencies with `npm ci --prefix backend` and run `npm run db:migrate --prefix backend` before starting the services. Existing installations keep their database and accounts. Migration 002 is described in [DATABASE.md](docs/DATABASE.md). No additional frontend packages or AI setup are required.
+
+### Status and permissions
+
+- A citizen creates an OPEN complaint. An administrator can verify it (VERIFIED) or reject it (REJECTED) with a public reason. Only OPEN and VERIFIED reports allow manual priority edits. Levels are LOW, MEDIUM, HIGH and URGENT. No score is computed. At assignment the complaint's existing priority wins, followed by the administrator's selection, then MEDIUM by default.
+- An administrator selects exactly one VERIFIED complaint or ACTIVE bin and one active WORKER account with an AVAILABLE profile in that ward. The worker ID is the profile ID. Schedule a future UTC instant. The form converts local time to UTC. Workers may have several stops. A target can have one active task. Bin editing is locked during collection.
+- Task states are ASSIGNED → IN_PROGRESS → COMPLETED. Linked reports progress through ASSIGNED → IN_PROGRESS → RESOLVED. Starting a task enables one BEFORE image followed by one AFTER image. Completion requires both and positive kilograms with up to three decimal places. Bin completion marks the bin emptied, records collection time and resets fill to 0 with source COLLECTION. This is an operational reset, not a sensor reading.
+- Citizens see only their own reports, rejection reasons, collection times, weights and completed evidence. Administrators review all records. Workers see their tasks and linked reports. Citizens receive no worker contact data or collection notes. History responses omit internal notes.
+
+### Express API
+
+All paths below use the /api prefix and a Bearer access token. Successful JSON uses the existing success and data fields. Lists return arrays in data. Photos return WebP bytes.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | /complaints | Citizen multipart report |
+| GET | /complaints/my | Citizen list |
+| GET | /complaints/:id, /complaints/:id/history, /complaints/:id/images/:imageId | Scoped detail, timeline and image |
+| GET | /admin/complaints, /admin/complaints/:id | Admin list and detail |
+| PATCH | /admin/complaints/:id/verify, /reject or /priority under the same ID | Empty object, reason or priority respectively |
+| GET | /admin/eligible-workers?wardId=1 | Eligible profile IDs for the selected ward |
+| GET | /admin/tasks, /admin/tasks/:id | Municipal task list and detail |
+| POST | /admin/tasks | workerId, scheduledAt (ISO UTC), complaintId or binId, optional priority |
+| GET | /worker/tasks, /worker/tasks/:id, /worker/tasks/:id/history | Own list, detail and history |
+| PATCH | /worker/tasks/:id/start, /worker/tasks/:id/complete | Empty object to start. Complete with collectedWasteKg and optional notes |
+| POST | /worker/tasks/:id/evidence | Worker multipart evidence |
+| GET | /tasks/:id/evidence/:imageId | Authorized evidence file |
+| POST | /admin/bins | Add virtual bin |
+| PATCH | /admin/bins/:id, /admin/bins/:id/status | Partial edit or status only |
+| GET | /bins | Existing inventory extended with wardId, fillSource, lastCollectedAt and activeTask |
+| GET | /operations/summary | Role-scoped counts and recent records or today's UTC schedule |
+
+Complaint and task filters accept page (1–100000), limit (1–100, default 20), search, status, priority, wardId, date (YYYY-MM-DD UTC) and sort (asc or desc). Date refers to submission for reports and scheduled time for tasks. Task lists also accept evidence=true. Account pagination is unchanged.
+
+Use multipart/form-data for the two upload endpoints. Let the browser set the boundary. All other writes use JSON.
+
+- Complaint fields are title (1–120), description (1–2000), latitude (-90 to 90), longitude (-180 to 180), address (1–500), wardId, locationType (STREET, PUBLIC_SPACE, RESIDENTIAL, COMMERCIAL or OTHER) and one to three files under the repeated images key. The server derives ownership.
+- Evidence fields are evidenceType (BEFORE or AFTER) and a single file under image.
+- Bin fields are code, name, wardId, latitude, longitude, capacity in kg, type (WET, DRY, MIXED, RECYCLABLE or HAZARDOUS), status (ACTIVE, INACTIVE or MAINTENANCE) and optional fill (0–100 or null). Manually entered values are labeled MANUAL. Existing demo flags are preserved. Demo bin assignments are labeled in task counts and excluded from collected weight totals.
+
+### Private photos
+
+Backend environment defaults are UPLOAD_DIR=uploads and MAX_IMAGE_SIZE_MB=5 (integer 1–5). Paths are relative to the backend process working directory unless absolute. Use a private writable directory outside public assets. The default uploads directory is Git-ignored. Exclude custom locations from source control and back them up with MySQL. The server creates complaints and task-evidence subdirectories automatically.
+
+Multer limits multipart uploads. Sharp validates decoded JPEG, PNG or WebP content (20 megapixels, 9000 pixels per side), rotates and re-encodes as WebP up to 2400 pixels per side without original metadata. Random filenames stay private. Express checks authorization before returning bytes. Files are removed on handled transaction failures. An abrupt process or disk failure can leave orphan files. Use persistent private object storage with reconciliation for production. Maps use external OpenStreetMap tiles and manual coordinates remain available. Geolocation requires permission and localhost or HTTPS.
+
+### Manual workflow
+
+1. Register a citizen. Open /citizen/report-waste, select a ward, enter the address, click the map or use coordinates and attach a photo. Submit and record the complaint number. Review /citizen/complaints/:id and check that a second citizen cannot open it.
+2. Create an available worker in that ward through /admin/workers. In /admin/complaints find the number, open it, set a priority and verify. Assign a future collection. Check /admin/tasks/:id. Use a separate report to test rejection and its public reason.
+3. Log in as the assigned worker. Open /worker/tasks/:id, start, upload before and after photos, record kilograms and complete. Check /worker/evidence and /worker/history. Verify another worker cannot open the task.
+4. Revisit the citizen detail page. Check RESOLVED, the timeline, both photos and the role dashboards.
+5. In /admin/bins add or edit a bin, specify manual fill and assign a collection from the bin or /admin/tasks. After completion verify the collection timestamp and reset through GET /api/bins.
+
+The Chrome test below uses a separate temporary upload directory and disposable MySQL database. The MySQL rollback test also needs permission to create a trigger in that disposable database. Reassignment, cancellation, hard deletion, AI inference, scoring, forecasting, optimized routes and advanced analytics remain outside Phase 4.
+
 
 ### Optional Chrome test
 
