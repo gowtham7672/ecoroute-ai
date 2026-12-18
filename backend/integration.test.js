@@ -11,13 +11,15 @@ import request from "supertest";
 import "dotenv/config";
 
 test(
-  process.env.TEST_BROWSER === "1"
-    ? process.env.TEST_OVERFLOW === "1"
-      ? "Phase 7 browser workflows"
-      : "Phase 4–6 browser workflows"
-    : process.env.TEST_OVERFLOW === "1"
-      ? "Phase 7 live predictions"
-      : "Isolated MySQL workflows",
+  process.env.TEST_HOTSPOTS === "1"
+    ? "Phase 8 integration"
+    : process.env.TEST_BROWSER === "1"
+      ? process.env.TEST_OVERFLOW === "1"
+        ? "Phase 7 browser workflows"
+        : "Phase 4–6 browser workflows"
+      : process.env.TEST_OVERFLOW === "1"
+        ? "Phase 7 live predictions"
+        : "Isolated MySQL workflows",
   { skip: process.env.TEST_MYSQL !== "1" },
   async (t) => {
     const random = () => randomBytes(32).toString("hex");
@@ -36,7 +38,7 @@ test(
     });
     const live = process.env.TEST_DUPLICATE_FLOW === "1";
     const overflowLive = process.env.TEST_OVERFLOW === "1";
-    if (!live && !overflowLive) {
+    if (!live && !overflowLive && process.env.TEST_HOTSPOTS !== "1") {
       t.vision = await visionFixture(t);
       t.vision.enabled = process.env.TEST_BROWSER === "1";
       t.vision.hashEnabled = process.env.TEST_BROWSER === "1";
@@ -93,6 +95,37 @@ test(
       password: "Az1" + random(),
     };
     let citizen, manager, worker;
+    if (process.env.TEST_HOTSPOTS === "1") {
+      await migrate();
+      await seed();
+      await admin();
+      await send("auth/register", person).expect(201);
+      const c = (await login(person)).body.data;
+      const a = (
+        await login({
+          email: process.env.ADMIN_EMAIL,
+          password: process.env.ADMIN_PASSWORD,
+        })
+      ).body.data;
+      const { fixtures, checks } =
+        await import("./scripts/intelligence-checks.js");
+      const ids = await fixtures(query, c.user.id);
+      if (process.env.TEST_BROWSER === "1")
+        return (await import("./scripts/browser-checks.js")).browserChecks(
+          app,
+          env,
+          person,
+        );
+      return checks({
+        query,
+        ids,
+        a: a.accessToken,
+        c: c.accessToken,
+        send,
+        get,
+        patch,
+      });
+    }
     if (overflowLive && process.env.TEST_BROWSER !== "1") {
       await migrate();
       await seed();
@@ -253,7 +286,7 @@ test(
         vehicles: 3,
         bin_readings: 0,
         bin_predictions: 0,
-        schema_migrations: 5,
+        schema_migrations: 6,
       }))
         assert.equal((await query("SELECT COUNT(*) n FROM " + table))[0].n, n);
       for (const sql of [

@@ -184,3 +184,58 @@ export async function overflow(bins) {
     return null;
   }
 }
+
+const count = z.number().int().min(0).max(2000);
+const cluster = z.object({
+  identifier: z.string().regex(/^H\d{1,4}$/),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  radius: z.number().nonnegative(),
+  ids: z.array(z.number().int().positive()).min(2).max(2000),
+  wards: z.array(z.number().int().positive()).min(1),
+  count,
+  active: count,
+  resolved: count,
+  last: z.iso.datetime({ offset: true }),
+  knownKg: z.number().nonnegative().nullable(),
+  weighted: count,
+  estimates: count,
+  days7: count,
+  days30: count,
+  days90: count,
+  previous7: count,
+  recurring: z.boolean(),
+  trend: z.enum(["STABLE", "INCREASING", "DECREASING"]),
+});
+const analysis = z.object({
+  version: z.literal("dbscan-haversine-v1"),
+  analyzed: count,
+  noise: count,
+  clusters: z.array(cluster).max(1000),
+});
+export async function clusterComplaints(input) {
+  try {
+    if (!env.AI_SERVICE_TOKEN) return null;
+    const { data } = await client.post("/api/v1/hotspots/analyze", input, {
+      headers: { Authorization: "Bearer " + env.AI_SERVICE_TOKEN },
+      maxContentLength: 2000000,
+    });
+    const run = analysis.parse(data);
+    const unseen = new Set(
+      input.complaints.filter((p) => p.at >= input.start).map((p) => p.id),
+    );
+    if (unseen.size !== run.analyzed) return null;
+    for (const c of run.clusters) {
+      if (
+        c.ids.length !== c.count ||
+        c.active + c.resolved !== c.count ||
+        c.count < input.minSamples ||
+        !c.ids.every((id) => unseen.delete(id))
+      )
+        return null;
+    }
+    return unseen.size === run.noise ? run : null;
+  } catch {
+    return null;
+  }
+}

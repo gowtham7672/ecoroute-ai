@@ -45,7 +45,7 @@ const features = [
   [
     Flame,
     "Hotspot analysis",
-    "Map recurring waste patterns and predict emerging hotspots.",
+    "Map recurring waste patterns and compare recent activity.",
   ],
   [
     Route,
@@ -180,8 +180,9 @@ export default function Home() {
           <small>Platform roadmap</small>
           <h2>Current and planned capabilities</h2>
           <p className="mb-8">
-            Photo detection, dumping review, duplicate checks and bin forecasts
-            are available today. The remaining five capabilities are planned.
+            Photo detection, dumping review, duplicate checks, bin forecasts,
+            hotspots and priority scoring are available today. The remaining
+            three capabilities are planned.
           </p>
           <Cards items={features} />
         </section>
@@ -225,7 +226,7 @@ export default function Home() {
       <footer className="bg-white border-t border-line">
         <div className="wrap flex items-center gap-6 justify-between flex-wrap py-8">
           <Brand />
-          <p>Phase 7 · Municipal services</p>
+          <p>Phase 8 · Municipal services</p>
           <a href="#overview">Back to top ↑</a>
         </div>
       </footer>

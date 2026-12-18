@@ -18,6 +18,7 @@ import {
   CopyCheck,
   Gauge,
   Flame,
+  ListOrdered,
   Plus,
   HardHat,
 } from "lucide-react";
@@ -34,6 +35,8 @@ const Insights = lazy(() =>
     default: m.Insights,
   })),
 );
+const Hotspots = lazy(() => import("./pages/Hotspots"));
+const Priorities = lazy(() => import("./pages/Priorities"));
 const Overflow = lazy(() => import("./pages/Overflow"));
 const Duplicates = lazy(() => import("./pages/Duplicates"));
 const Collections = lazy(() => import("./pages/Collections"));
@@ -69,7 +72,8 @@ const roles = {
     routes,
     "ai-insights": ["AI insights", ScanLine, <Insights />],
     duplicates: ["Duplicate complaints", CopyCheck, <Duplicates />],
-    hotspots: ["Hotspots", Flame],
+    hotspots: ["Waste hotspots", Flame, <Hotspots />],
+    priorities: ["Intelligent priority", ListOrdered, <Priorities />],
     recycling,
     analytics: ["Analytics", ChartColumn],
     settings: ["Settings", Settings],

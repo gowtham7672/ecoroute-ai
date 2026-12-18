@@ -1,3 +1,4 @@
+import { override } from "./priorities.js";
 import { duplicates } from "./duplicates.js";
 import { checkDuplicates } from "../services/duplicates.js";
 import { vision, processImage } from "./vision.js";
@@ -158,12 +159,10 @@ for (const action of ["verify", "reject", "priority"]) {
             "This complaint is the primary report for a confirmed match.",
           );
         if (action === "priority") {
-          const v = z.strictObject({ priority }).parse(req.body);
-          await query(
-            "UPDATE complaints SET priority_level=?,priority_explanation='Manually assigned by administrator' WHERE id=?",
-            [v.priority, key],
-            db,
-          );
+          const v = z
+            .strictObject({ priority, reason: text(500) })
+            .parse(req.body);
+          await override(db, key, actor, v.priority, v.reason);
         } else {
           const verified = action === "verify";
           if (verified)

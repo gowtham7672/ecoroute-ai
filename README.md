@@ -2,9 +2,13 @@
 
 AI-powered smart waste management and municipal intelligence platform
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. No hardware is required.
+Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. Phase 8 adds historical hotspots and explainable priority. No hardware is required.
 
 [Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
+
+## Phase 8 hotspots and priority
+
+See [algorithms, API, limitations and manual checks](docs/INTELLIGENCE.md). On Phase 7, back up MySQL, run `npm run db:migrate --prefix backend` and restart all three services. No package installation, model training or demo import is needed. The optional settings in backend/.env.example have working defaults. Open /admin/hotspots and /admin/priorities. With FastAPI running, use `TEST_MYSQL=1 TEST_HOTSPOTS=1 npm test --prefix backend` for the isolated live workflow. Add TEST_HOTSPOTS=1 to the Chrome command below for both new pages.
 
 ## Phase 7 bin overflow prediction
 
@@ -195,7 +199,7 @@ Phase 4 connects citizen reports, administrative review, virtual bins and worker
 
 ### Status and permissions
 
-- A citizen creates an OPEN complaint. An administrator can verify it (VERIFIED) or reject it (REJECTED) with a public reason. Only OPEN and VERIFIED reports allow manual priority edits. Levels are LOW, MEDIUM, HIGH and URGENT. No score is computed. At assignment the complaint's existing priority wins, followed by the administrator's selection, then MEDIUM by default.
+- A citizen creates an OPEN complaint. An administrator can verify it (VERIFIED) or reject it (REJECTED) with a public reason. The original manual edit form supports OPEN and VERIFIED reports and requires a reason. Phase 8 supports all active primary reports, with LOW, MEDIUM, HIGH and CRITICAL levels and legacy URGENT support. At assignment the complaint's existing priority wins, followed by the administrator's selection, then MEDIUM by default.
 - An administrator selects exactly one VERIFIED complaint or ACTIVE bin and one active WORKER account with an AVAILABLE profile in that ward. The worker ID is the profile ID. Schedule a future UTC instant. The form converts local time to UTC. Workers may have several stops. A target can have one active task. Bin editing is locked during collection.
 - Task states are ASSIGNED → IN_PROGRESS → COMPLETED. Linked reports progress through ASSIGNED → IN_PROGRESS → RESOLVED. Starting a task enables one BEFORE image followed by one AFTER image. Completion requires both and positive kilograms with up to three decimal places. Bin completion marks the bin emptied, records collection time and resets fill to 0 with source COLLECTION. This is an operational reset, not a sensor reading.
 - Citizens see only their own reports, rejection reasons, collection times, weights and completed evidence. Administrators review all records. Workers see their tasks and linked reports. Citizens receive no worker contact data or collection notes. History responses omit internal notes.
@@ -210,7 +214,7 @@ All paths below use the /api prefix and a Bearer access token. Successful JSON u
 | GET | /complaints/my | Citizen list |
 | GET | /complaints/:id, /complaints/:id/history, /complaints/:id/images/:imageId | Scoped detail, timeline and image |
 | GET | /admin/complaints, /admin/complaints/:id | Admin list and detail |
-| PATCH | /admin/complaints/:id/verify, /reject or /priority under the same ID | Empty object, reason or priority respectively |
+| PATCH | /admin/complaints/:id/verify, /reject or /priority under the same ID | Empty object, reason or both priority and reason respectively |
 | GET | /admin/eligible-workers?wardId=1 | Eligible profile IDs for the selected ward |
 | GET | /admin/tasks, /admin/tasks/:id | Municipal task list and detail |
 | POST | /admin/tasks | workerId, scheduledAt (ISO UTC), complaintId or binId, optional priority |

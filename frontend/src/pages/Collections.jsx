@@ -78,6 +78,12 @@ function Review({ row, done }) {
             label="Manual priority"
             name="priority"
           />
+          <Textarea
+            name="reason"
+            label="Reason for manual priority"
+            required
+            maxLength={500}
+          />
         </Action>
         {row.status === "OPEN" ? (
           <>

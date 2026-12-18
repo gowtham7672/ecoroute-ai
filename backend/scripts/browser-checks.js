@@ -58,6 +58,32 @@ export async function browserChecks(app, env, person) {
       await click("Confirm");
       await at("/login");
     }
+    if (process.env.TEST_HOTSPOTS === "1") {
+      await go("/login");
+      await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);
+      await go("/admin/hotspots");
+      await page
+        .getByRole("button", { name: "Generate analysis" })
+        .press("Enter");
+      await page.getByText("SIM-1", { exact: true }).waitFor();
+      await page.locator(".leaflet-interactive").first().waitFor();
+      await page.locator(".recharts-bar").first().waitFor();
+      await widths();
+      await go("/admin/priorities");
+      await click("Recalculate all active complaints");
+      await page
+        .getByText(/Incomplete ·/)
+        .first()
+        .waitFor();
+      await page.getByRole("button", { name: "SIM-1" }).press("Enter");
+      await page.selectOption("[name=level]", "CRITICAL");
+      await fill({ reason: "Simulated decision" });
+      await click("Apply decision");
+      await page.getByText(/Administrator priority · CRITICAL/).waitFor();
+      await widths();
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.env.TEST_OVERFLOW === "1") {
       await go("/login");
       await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);

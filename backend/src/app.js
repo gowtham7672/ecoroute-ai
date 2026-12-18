@@ -1,3 +1,5 @@
+import { priorities } from "./controllers/priorities.js";
+import { hotspots } from "./controllers/hotspots.js";
 import { forecasts } from "./controllers/overflow.js";
 import { complaints } from "./controllers/complaints.js";
 import { tasks } from "./controllers/tasks.js";
@@ -37,6 +39,8 @@ app.get(
   authorize("WORKER"),
   assignment,
 );
+app.use("/api/admin/priorities", authenticate, priorities);
+app.use("/api/admin/hotspots", authenticate, hotspots);
 app.use("/api/overflow", authenticate, forecasts);
 app.use("/api", authenticate, complaints, tasks, operations);
 app.use((req, res) =>

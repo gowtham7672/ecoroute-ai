@@ -77,7 +77,7 @@ Back up before applying migrations. Run one migration process at a time. Files c
 Run `npm run db:migrate --prefix backend` on the existing schema. Migration `002_collections.sql` leaves 001 intact. Back up before changing a populated installation. Before upgrading check for duplicate unfinished tasks on a target and repeated evidence stages per task. Resolve conflicts without deleting history before applying the unique constraints.
 
 - The generated collection_tasks.active_target is C plus complaint ID or B plus bin ID. It is NULL for completed or cancelled tasks. A unique index prevents concurrent active assignments while allowing repeat visits after completion. The original exclusive target check remains. Additional indexes cover worker schedules, task states and complaint review.
-- The complaint flow is OPEN → VERIFIED → ASSIGNED → IN_PROGRESS → RESOLVED or OPEN → REJECTED. rejection_reason is citizen-visible. priority_level and priority_explanation record manual selection or the assignment default. No priority score is generated.
+- The complaint flow is OPEN → VERIFIED → ASSIGNED → IN_PROGRESS → RESOLVED or OPEN → REJECTED. rejection_reason is citizen-visible. priority_level and priority_explanation record manual selection or the assignment default. Phase 8 adds calculated scores and reasons for manual changes.
 - Tasks flow from ASSIGNED through IN_PROGRESS to COMPLETED. Express locks the target or task and enforces transitions in transactions with corresponding history. Worker IDs reference worker_profiles. uploaded_by and changed_by reference users. Evidence is unique per task and stage. Work notes are private to the assigned worker and administrators.
 - Both photo tables add size_bytes, width and height for the stored WebP. Existing storage_path holds a private relative key. Back up the configured private storage with the database.
 - waste_bins.fill_source records MANUAL edits and COLLECTION resets separately from is_demo. Unknown fill may be NULL. No reading series, predictions or historical simulations are inserted.
@@ -93,3 +93,7 @@ Migration 004 reuses complaint_images.perceptual_hash, the ordered pair check an
 ## Phase 7
 
 Migration 005 extends waste_bins, bin_readings and bin_predictions without rewriting existing records. Bin readings snapshot capacity, area, actor and last collection. Completed bin tasks create zero-fill collection events. Simulation keys make the optional demo import repeatable. Forecast rows link to a reading and preserve source, model version, generated time, target, horizon, risk and simulated training provenance. [Implementation and API](OVERFLOW.md).
+
+## Phase 8
+
+Migration 006 creates hotspot_runs and links new waste_hotspots rows to their run. Existing rows remain untouched. The largest member ward (lowest ID on ties) is the summary ward. JSON preserves all wards and the measured properties. hotspot_members links the selected reports to each cluster. priority_scores stores calculation snapshots, inputs and weights. priority_overrides records administrator decisions, including null levels on restoration. Both histories include actor and time and are indexed by complaint and ID. The current numeric score and effective level remain on complaints for sorting and assignment. See [rules and API](INTELLIGENCE.md).

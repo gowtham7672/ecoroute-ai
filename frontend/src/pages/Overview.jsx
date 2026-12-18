@@ -148,13 +148,12 @@ function Admin() {
         ]}
       />
       <Activity />
-      <div className="panels">
-        <FeatureStatus
-          title="Explainable priority"
-          phase="8"
-          copy="Priority is set manually. Photo analysis, duplicate review and bin forecasts are available now."
-        />
-      </div>
+      <Shortcuts
+        items={[
+          ["hotspots", MapPin, "Waste hotspots"],
+          ["priorities", ClipboardList, "Intelligent priority"],
+        ]}
+      />
     </div>
   );
 }

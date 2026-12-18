@@ -21,3 +21,5 @@ FastAPI owns [model loading and inference](AI-VISION.md). Its current health che
 [Phase 6 duplicate review](DUPLICATES.md) uses authenticated image hashing in FastAPI. Express owns the time and location checks, candidate matching, review transactions and linked collection tracking.
 
 [Bin overflow prediction](OVERFLOW.md) uses an offline training CLI, a process-local Joblib model in FastAPI, and the existing authenticated Express client. Express alone owns reading snapshots, MySQL persistence, ward checks and reviewable audit events. The React UI keeps manual and simulated histories separate.
+
+[Phase 8](INTELLIGENCE.md) sends coordinates, report IDs, dates, ward IDs, statuses and available weights to FastAPI for historical clustering. Express calculates risk and priority, persists snapshots and handles administrator review.

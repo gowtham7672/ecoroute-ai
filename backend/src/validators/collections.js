@@ -34,7 +34,7 @@ export const report = z.strictObject({
     "OTHER",
   ]),
 });
-export const priority = z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]);
+export const priority = z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL", "URGENT"]);
 export const binStatus = z.enum(["ACTIVE", "INACTIVE", "MAINTENANCE"]);
 export const bin = z.strictObject({
   ...location,

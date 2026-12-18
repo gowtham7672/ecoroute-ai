@@ -104,6 +104,8 @@ export async function checks({
     ).body.data;
     assert.equal(row.images.length, 3);
     key = row.id;
+    await send("admin/hotspots/analyze", {}, a).expect(503);
+    await send("admin/priorities/" + key + "/calculate", {}, a).expect(200);
     const analysis = "complaints/" + key + "/ai-analysis",
       image = row.images[0].id;
     const retry = "admin/ai/reprocess/" + image,
@@ -153,7 +155,7 @@ export async function checks({
     await patch("admin/complaints/" + key + "/verify", {}, a).expect(409);
     await patch(
       "admin/complaints/" + key + "/priority",
-      { priority: "HIGH" },
+      { priority: "HIGH", reason: "Synthetic urgency test" },
       a,
     ).expect(200);
     const reject = (await report().expect(201)).body.data.id;

@@ -1,6 +1,6 @@
 # Three-day development plan
 
-Phases 1 through 7 are implemented. Later phases are proposed milestones.
+Phases 1 through 8 are implemented. Later phases are proposed milestones.
 
 ## Day 1 — Foundation and reporting
 
@@ -14,11 +14,11 @@ Phases 1 through 7 are implemented. Later phases are proposed milestones.
 5. Implemented [YOLO waste detection, classification and suspected dumping review](AI-VISION.md). Labeled evaluation remains open.
 6. Implemented [duplicate complaint detection and administrator review](DUPLICATES.md) using image similarity, distance and time.
 7. Implemented [virtual bin overflow forecasts](OVERFLOW.md) using scikit-learn with explicitly simulated training and evaluation data.
-8. Analyze and predict hotspots. Add explainable complaint priority scoring with visible contributing factors.
+8. Implemented [historical waste hotspots and explainable complaint priority](INTELLIGENCE.md) with DBSCAN, temporal comparisons and audited overrides.
 
 ## Day 3 — Operations and delivery
 
 9. Optimize garbage collection routes with Google OR-Tools and integrate route plans with worker assignments.
 10. Add the recycling marketplace and listing moderation.
 11. Build the municipal analytics dashboard and role-specific views with accessible maps and charts.
-12. Verify end-to-end workflows, privacy, accessibility, model evaluation and deployment readiness.
+12. Verify end-to-end workflows, privacy, accessibility, model evaluation and deployment readiness. Correct unrealistic demo bin coordinates, including markers inside water bodies, and separate simulated bins from citizen-facing operational bins.

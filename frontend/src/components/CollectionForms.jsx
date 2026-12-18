@@ -17,7 +17,7 @@ import {
 import { Load, message } from "../hooks/data";
 import api from "../api/client";
 
-export const priority = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+export const priority = ["LOW", "MEDIUM", "HIGH", "CRITICAL", "URGENT"];
 export function Choice({ items, blank, ...props }) {
   return (
     <Select {...props}>
