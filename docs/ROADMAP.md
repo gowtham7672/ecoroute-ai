@@ -1,6 +1,6 @@
 # Three-day development plan
 
-Phases 1 through 9 are implemented. Later phases are proposed milestones.
+Phases 1 through 10 are implemented. Later phases are proposed milestones.
 
 ## Day 1 — Foundation and reporting
 
@@ -19,6 +19,6 @@ Phases 1 through 9 are implemented. Later phases are proposed milestones.
 ## Day 3 — Operations and delivery
 
 9. Implemented [capacitated collection routing](ROUTING.md) with OR-Tools, optional OSRM, administrator dispatch and worker task progress.
-10. Add the recycling marketplace and listing moderation.
+10. Implemented the [collection-based recycling marketplace](RECYCLING.md) with citizen listings, municipal review, scheduled worker pickups, evidence and verified weights.
 11. Build the municipal analytics dashboard and role-specific views with accessible maps and charts.
-12. Verify end-to-end workflows, privacy, accessibility, model evaluation and deployment readiness. Correct unrealistic demo bin coordinates, including markers inside water bodies, and separate simulated bins from citizen-facing operational bins.
+12. Complete final application quality, security, privacy and accessibility checks, end-to-end testing, model evaluation and deployment review. Review live OSRM road-network routing limitations. Correct unrealistic demo bin coordinates, including markers inside water bodies, and separate simulated bins from citizen-facing operational bins.

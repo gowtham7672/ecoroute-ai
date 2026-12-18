@@ -97,7 +97,7 @@ export async function withPhotos(files, folder, work) {
 export async function photo(res, row) {
   if (
     !row ||
-    !/^(complaints|task-evidence|annotations)\/[a-f0-9-]{36}\.webp$/.test(
+    !/^(complaints|task-evidence|annotations|recycling)\/[a-f0-9-]{36}\.webp$/.test(
       row.storage_path,
     )
   )

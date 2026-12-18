@@ -11,17 +11,19 @@ import request from "supertest";
 import "dotenv/config";
 
 test(
-  process.env.TEST_ROUTES === "1"
-    ? "Phase 9 routing"
-    : process.env.TEST_HOTSPOTS === "1"
-      ? "Phase 8 integration"
-      : process.env.TEST_BROWSER === "1"
-        ? process.env.TEST_OVERFLOW === "1"
-          ? "Phase 7 browser workflows"
-          : "Phase 4–6 browser workflows"
-        : process.env.TEST_OVERFLOW === "1"
-          ? "Phase 7 live predictions"
-          : "Isolated MySQL workflows",
+  process.env.TEST_RECYCLING === "1"
+    ? "Phase 10 recycling"
+    : process.env.TEST_ROUTES === "1"
+      ? "Phase 9 routing"
+      : process.env.TEST_HOTSPOTS === "1"
+        ? "Phase 8 integration"
+        : process.env.TEST_BROWSER === "1"
+          ? process.env.TEST_OVERFLOW === "1"
+            ? "Phase 7 browser workflows"
+            : "Phase 4–6 browser workflows"
+          : process.env.TEST_OVERFLOW === "1"
+            ? "Phase 7 live predictions"
+            : "Isolated MySQL workflows",
   { skip: process.env.TEST_MYSQL !== "1" },
   async (t) => {
     const random = () => randomBytes(32).toString("hex");
@@ -102,7 +104,7 @@ test(
       password: "Az1" + random(),
     };
     let citizen, manager, worker;
-    if (process.env.TEST_ROUTES === "1") {
+    if (process.env.TEST_ROUTES === "1" || process.env.TEST_RECYCLING === "1") {
       await migrate();
       await seed();
       await admin();
@@ -114,7 +116,12 @@ test(
           password: process.env.ADMIN_PASSWORD,
         })
       ).body.data.accessToken;
-      return (await import("./scripts/route-checks.js")).routeChecks({
+      const run =
+        process.env.TEST_RECYCLING === "1"
+          ? (await import("./scripts/recycling-checks.js")).recyclingChecks
+          : (await import("./scripts/route-checks.js")).routeChecks;
+      return run({
+        t,
         query,
         send,
         get,
@@ -319,7 +326,7 @@ test(
         vehicles: 3,
         bin_readings: 0,
         bin_predictions: 0,
-        schema_migrations: 7,
+        schema_migrations: 8,
       }))
         assert.equal((await query("SELECT COUNT(*) n FROM " + table))[0].n, n);
       for (const sql of [

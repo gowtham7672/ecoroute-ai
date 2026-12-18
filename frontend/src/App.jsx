@@ -45,16 +45,17 @@ const Report = lazy(() =>
   import("./components/CollectionForms").then((m) => ({ default: m.Report })),
 );
 const Inventory = lazy(() => import("./pages/Inventory"));
-const complaints = ["Complaints", ClipboardList, <Collections />],
-  recycling = ["Recycling", Recycle];
+const complaints = ["Complaints", ClipboardList, <Collections />];
+const Recycling = lazy(() => import("./pages/Recycling"));
 const roles = {
   CITIZEN: {
     "report-waste": ["Report waste", Plus, <Report />],
     complaints,
     "nearby-bins": ["Nearby bins", MapPin, <Inventory map />],
-    recycling,
+    recycling: ["Recycling marketplace", Recycle, <Recycling />],
   },
   WORKER: {
+    recycling: ["My recycling pickups", Recycle, <Recycling />],
     readings: ["Bin readings", Gauge, <Overflow worker />],
     tasks: ["Tasks", ClipboardList, <Collections task />],
     routes: ["My collection route", Map, <Planning worker />],
@@ -74,7 +75,7 @@ const roles = {
     duplicates: ["Duplicate complaints", CopyCheck, <Duplicates />],
     hotspots: ["Waste hotspots", Flame, <Hotspots />],
     priorities: ["Intelligent priority", ListOrdered, <Priorities />],
-    recycling,
+    recycling: ["Recycling management", Recycle, <Recycling />],
     analytics: ["Analytics", ChartColumn],
     settings: ["Settings", Settings],
   },

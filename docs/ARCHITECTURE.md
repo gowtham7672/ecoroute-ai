@@ -25,3 +25,5 @@ FastAPI owns [model loading and inference](AI-VISION.md). Its current health che
 [Phase 8](INTELLIGENCE.md) sends coordinates, report IDs, dates, ward IDs, statuses and available weights to FastAPI for historical clustering. Express calculates risk and priority, persists snapshots and handles administrator review.
 
 [Phase 9 routing](ROUTING.md) keeps eligibility, reservations, dispatch and task transitions in Express. FastAPI receives coordinates, stop keys, estimates, priorities and vehicle constraints. Optional OSRM receives only coordinates and routing options. Protect location data by using a trusted private OSRM deployment. The browser never calls the solver or OSRM directly.
+
+[Recycling pickups](RECYCLING.md) use the React dashboards, Express and MySQL. Express shares the existing authenticated upload pipeline, worker checks, private file store and audit helpers. Recycling has its own review and completion lifecycle. It has no dependency on the vision service.

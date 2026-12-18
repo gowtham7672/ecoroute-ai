@@ -13,10 +13,10 @@ const decimal = z
       .regex(/^-?\d+(\.\d+)?$/),
   ])
   .pipe(z.coerce.number());
-const kg = decimal.pipe(
+export const kg = decimal.pipe(
   z.number().min(0.001).max(999999999.999).multipleOf(0.001),
 );
-const location = {
+export const location = {
   wardId: id,
   latitude: decimal.pipe(z.number().min(-90).max(90)),
   longitude: decimal.pipe(z.number().min(-180).max(180)),

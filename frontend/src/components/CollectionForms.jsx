@@ -430,20 +430,27 @@ export function BinForm({ row = {}, done }) {
     </Action>
   );
 }
-export function Assign({ row, bin = false, done }) {
+export function Assign({ row, bin = false, done, pickup = false, children }) {
   return (
     <Load url={"/admin/eligible-workers?wardId=" + row.wardId}>
       {(people) =>
         people.length ? (
           <Action
-            url="/admin/tasks"
-            label="Assign Worker"
-            method="post"
+            url={pickup ? "/recycling/" + row.id + "/assign" : "/admin/tasks"}
+            label={pickup ? "Schedule pickup" : "Assign Worker"}
+            method={pickup ? "patch" : "post"}
             confirm
             done={done}
             prepare={(f) => ({
-              ...Object.fromEntries(f),
-              [bin ? "binId" : "complaintId"]: row.id,
+              ...(pickup
+                ? {
+                    workerId: f.get("workerId"),
+                    specialistConfirmed: f.has("specialistConfirmed"),
+                  }
+                : {
+                    ...Object.fromEntries(f),
+                    [bin ? "binId" : "complaintId"]: row.id,
+                  }),
               scheduledAt: new Date(f.get("scheduledAt")).toISOString(),
             })}
           >
@@ -461,7 +468,9 @@ export function Assign({ row, bin = false, done }) {
               type="datetime-local"
               name="scheduledAt"
             />
-            {row.priority ? (
+            {pickup ? (
+              children
+            ) : row.priority ? (
               <p>Priority · {row.priority}</p>
             ) : (
               <Choice

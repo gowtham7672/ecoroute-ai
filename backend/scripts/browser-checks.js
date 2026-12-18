@@ -58,6 +58,87 @@ export async function browserChecks(app, env, person) {
       await click("Confirm");
       await at("/login");
     }
+    if (process.env.TEST_RECYCLING === "1") {
+      const adminLogin = () =>
+        login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);
+      const detail = async (role) => {
+        await go("/" + role + "/recycling");
+        if (role === "admin") {
+          await page.locator(".recharts-bar").first().waitFor();
+          await fill({ search: "boxes" });
+          await page.selectOption("[name=material]", "CARDBOARD");
+          await click("Apply filters");
+        }
+        await widths();
+        await click("View pickup #1");
+        await page.getByText("Pickup location").waitFor();
+        await widths();
+      };
+      const next = new Date(Date.now() + 2 * 86400000).toISOString();
+      await go("/login");
+      await login(person.email, "citizen");
+      await go("/citizen/recycling");
+      await page.getByRole("button", { name: "Cardboard" }).press("Enter");
+      await page.locator("select[name=wardId]").selectOption({ index: 1 });
+      await fill({
+        title: "Simulated boxes",
+        description: "Test only",
+        estimatedKg: "12",
+        preferredDate: next.slice(0, 10),
+        address: "Test only",
+        latitude: "17",
+        longitude: "78",
+      });
+      await upload();
+      await page.getByAltText("Preview 1").waitFor();
+      await widths();
+      await click("Submit listing");
+      await page.getByText("Pickup location").waitFor();
+      await click("Edit listing");
+      await page.locator("select[name=wardId]").waitFor();
+      await fill({ description: "Test pickup instructions" });
+      await widths();
+      await click("Save listing");
+      await page
+        .getByText("Test pickup instructions", { exact: true })
+        .waitFor();
+      await widths();
+      await logout();
+      await adminLogin();
+      await detail("admin");
+      await page.locator("[name=verifiedMaterial]").check();
+      await click("Approve listing");
+      await page.locator("select[name=workerId]").selectOption({
+        label: "Test Worker 1 · P1 · Demo Ward 1 · AVAILABLE",
+      });
+      await fill({ scheduledAt: next.slice(0, 16) });
+      await click("Schedule pickup");
+      await page.getByText("Assigned", { exact: true }).first().waitFor();
+      await logout();
+      await login("pickup1@example.org", "worker");
+      await detail("worker");
+      await click("Start pickup");
+      await upload();
+      await click("Upload evidence");
+      await page.getByAltText("Evidence photo").waitFor();
+      await widths();
+      await fill({ actualKg: "10.125", condition: "Dry" });
+      await click("Mark collected");
+      await page.getByText("My assigned pickups").waitFor();
+      await logout();
+      await adminLogin();
+      await detail("admin");
+      await page.locator("input[name=verified]").check();
+      await click("Complete recycling request");
+      await page.getByText("10.125 kg verified", { exact: true }).waitFor();
+      await logout();
+      await login(person.email, "citizen");
+      await go("/citizen/recycling");
+      await page.getByText("10.125 kg", { exact: true }).waitFor();
+      await widths();
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.env.TEST_ROUTES === "1") {
       await go("/login");
       await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);

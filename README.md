@@ -2,9 +2,15 @@
 
 AI-powered smart waste management and municipal intelligence platform
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. Phase 8 adds historical hotspots and explainable priority. Phase 9 adds fleet management and capacity-constrained routing. No hardware is required.
+Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. Phase 8 adds historical hotspots and explainable priority. Phase 9 adds fleet management and capacity-constrained routing. Phase 10 adds private municipal recycling pickups and verified weight tracking. No hardware is required.
 
 [Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
+
+## Phase 10 recycling marketplace
+
+Back up MySQL and run `npm run db:migrate --prefix backend` from the Phase 9 checkout. Restart Express and React. No new packages, model, credentials or payment services are needed. Open /citizen/recycling, /admin/recycling or /worker/recycling. See [recycling permissions, lifecycle, API and verification](docs/RECYCLING.md).
+
+Use `TEST_MYSQL=1 TEST_RECYCLING=1 npm test --prefix backend` to test with isolated uploads, a disposable database and an unavailable AI fixture. For the full Chrome workflow, add TEST_RECYCLING=1 to the isolated browser command below.
 
 ## Phase 9 collection routes
 
@@ -181,9 +187,9 @@ App.jsx generates routes and sidebar links from the same role configuration. Eac
 
 | Prefix | Additional working paths | Planned screens |
 | --- | --- | --- |
-| /citizen | nearby-bins, report-waste, complaints, complaints/:id | recycling |
-| /worker | tasks, tasks/:id, evidence, history, readings, routes | — |
-| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates, overflow, routes, hotspots, priorities | recycling, analytics, settings |
+| /citizen | nearby-bins, report-waste, complaints, complaints/:id, recycling | — |
+| /worker | tasks, tasks/:id, evidence, history, readings, routes, recycling | — |
+| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates, overflow, routes, hotspots, priorities, recycling | analytics, settings |
 
 Read-only Express routes use the existing Bearer middleware.
 

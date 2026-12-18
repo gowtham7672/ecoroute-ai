@@ -155,3 +155,43 @@ export async function evidenceAllowed(req) {
   else await records(req, true, true);
   return key;
 }
+
+export async function pickupWorker(
+  db,
+  workerId,
+  wardId,
+  date,
+  recycling = false,
+) {
+  const person = await one(
+    `SELECT p.ward_id,p.availability_status,u.is_active FROM worker_profiles p JOIN users u ON u.id=p.user_id WHERE p.id=? AND u.role='WORKER' FOR UPDATE`,
+    [workerId],
+    db,
+  );
+  requireState(
+    person.is_active &&
+      person.availability_status === "AVAILABLE" &&
+      person.ward_id === wardId,
+    "Choose an available worker in the same ward.",
+  );
+
+  const minute = new Date(Math.floor(+date / 60000) * 60000);
+  const end = new Date(+minute + 60000);
+  const args = [workerId, minute, end];
+  const scheduled = await query(
+    "SELECT id FROM recycling_requests WHERE municipal=1 AND assigned_worker_id=? AND status IN ('ASSIGNED','IN_PROGRESS') AND scheduled_at>=? AND scheduled_at<? FOR UPDATE",
+    args,
+    db,
+  );
+  const other =
+    recycling &&
+    (await query(
+      "SELECT id FROM collection_tasks WHERE worker_id=? AND status IN ('ASSIGNED','IN_PROGRESS') AND scheduled_at>=? AND scheduled_at<? FOR UPDATE",
+      args,
+      db,
+    ));
+  requireState(
+    !scheduled.length && !other?.length,
+    "Worker already booked for this minute.",
+  );
+}

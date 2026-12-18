@@ -1,3 +1,4 @@
+import { recycling } from "./controllers/recycling.js";
 import { planning, workerRoutes } from "./controllers/routes.js";
 import { priorities } from "./controllers/priorities.js";
 import { hotspots } from "./controllers/hotspots.js";
@@ -44,6 +45,7 @@ app.use("/api/admin/routes", authenticate, planning);
 app.get("/api/worker/routes", authenticate, authorize("WORKER"), workerRoutes);
 app.use("/api/admin/priorities", authenticate, priorities);
 app.use("/api/admin/hotspots", authenticate, hotspots);
+app.use("/api/recycling", authenticate, recycling);
 app.use("/api/overflow", authenticate, forecasts);
 app.use("/api", authenticate, complaints, tasks, operations);
 app.use((req, res) =>

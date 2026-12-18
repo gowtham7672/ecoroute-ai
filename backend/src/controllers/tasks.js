@@ -16,6 +16,7 @@ import {
   audit,
   requireState,
   evidenceAllowed,
+  pickupWorker,
 } from "../repositories/collections.js";
 
 export const tasks = Router();
@@ -102,17 +103,7 @@ export async function assignTask(db, v, actor, runId = 0) {
     target.status === (v.complaintId ? "VERIFIED" : "ACTIVE"),
     "Select a verified complaint or active bin.",
   );
-  const person = await one(
-    `SELECT p.ward_id,p.availability_status,u.is_active FROM worker_profiles p JOIN users u ON u.id=p.user_id WHERE p.id=? AND u.role='WORKER' FOR SHARE`,
-    [v.workerId],
-    db,
-  );
-  requireState(
-    person.is_active &&
-      person.availability_status === "AVAILABLE" &&
-      person.ward_id === target.ward_id,
-    "Choose an available worker in the same ward.",
-  );
+  await pickupWorker(db, v.workerId, target.ward_id, new Date(v.scheduledAt));
   const level = target.priority_level ?? v.priority ?? "MEDIUM";
   const { insertId } = await query(
     `INSERT INTO collection_tasks(task_number,complaint_id,bin_id,worker_id,assigned_by,priority_level,status,scheduled_at) VALUES(?,?,?,?,?,?,'ASSIGNED',?)`,

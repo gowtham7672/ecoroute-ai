@@ -22,13 +22,6 @@ export const plans = {
       "View optimized stops and directions for each collection run.",
     ],
   ],
-  recycling: [
-    [
-      "Recycling marketplace",
-      10,
-      "List reusable materials and coordinate pickups.",
-    ],
-  ],
   "ai-insights": [
     [
       "YOLO waste detection",
@@ -151,6 +144,7 @@ function Admin() {
       <Shortcuts
         items={[
           ["hotspots", MapPin, "Waste hotspots"],
+          ["recycling", Recycle, "Recycling management"],
           ["priorities", ClipboardList, "Intelligent priority"],
         ]}
       />
@@ -178,6 +172,9 @@ export default function Overview() {
           )}
         </Load>
         <Activity />
+        <Link className="textlink" to="/worker/recycling">
+          My recycling pickups
+        </Link>
         <Link className="textlink" to="/worker/routes">
           My collection route
         </Link>
@@ -189,7 +186,7 @@ export default function Overview() {
         items={[
           ["report-waste", Plus, "Report waste"],
           ["nearby-bins", MapPin, "Nearby bins"],
-          ["recycling", Recycle, "Recycling · Phase 10"],
+          ["recycling", Recycle, "Recycling marketplace"],
         ]}
       />
       <h2>My complaints</h2>
