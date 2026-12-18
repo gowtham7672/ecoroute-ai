@@ -29,3 +29,12 @@ ai-service/datasets/*
 Thumbs.db
 *.log
 logs/
+!ai-service/models/README.md
+runs/
+ai-service/garbage.*
+ai-service/*.[jJ][pP]*[gG]
+ai-service/*.png
+ai-service/*.webp
+ai-service/tmp/
+ai-service/outputs/
+*.pt.part

@@ -97,11 +97,50 @@ export async function withPhotos(files, folder, work) {
 export async function photo(res, row) {
   if (
     !row ||
-    !/^(complaints|task-evidence)\/[a-f0-9-]{36}\.webp$/.test(row.storage_path)
+    !/^(complaints|task-evidence|annotations)\/[a-f0-9-]{36}\.webp$/.test(
+      row.storage_path,
+    )
   )
     fail(404, "Photo unavailable");
   const data = await readFile(resolve(root, row.storage_path)).catch(() =>
     fail(404, "Photo unavailable"),
   );
   res.type("image/webp").send(data);
+}
+
+export async function original(path) {
+  if (!/^complaints\/[a-f0-9-]{36}\.webp$/.test(path)) throw Error();
+  return readFile(resolve(root, path));
+}
+export async function discard(path) {
+  if (/^annotations\/[a-f0-9-]{36}\.webp$/.test(path))
+    await rm(resolve(root, path), { force: true }).catch(() => {});
+}
+export async function annotate(bytes, { width, height }, objects) {
+  const font = Math.max(10, Math.round(width / 45));
+  const shapes = objects
+    .map(({ bounding_box: { x1, x2, y1, y2 }, class_name, confidence }) => {
+      const y = Math.max(font, y1);
+      return `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" fill="none" stroke="#00ffaa" stroke-width="2"/><text x="${Math.max(0, Math.min(x1, width - font * 10))}" y="${y}" font-size="${font}" stroke="black" stroke-width="0.6" fill="white">${class_name} ${Math.round(confidence * 100)}%</text>`;
+    })
+    .join("");
+  const svg = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${shapes}</svg>`,
+  );
+  const data = await sharp(bytes)
+    .composite([{ input: svg }])
+    .webp()
+    .toBuffer();
+  const path = "annotations/" + randomUUID() + ".webp";
+  await mkdir(resolve(root, "annotations"), { recursive: true, mode: 0o700 });
+  const handle = await open(resolve(root, path), "wx", 0o600);
+  try {
+    await handle.writeFile(data);
+  } catch (e) {
+    await discard(path);
+    throw e;
+  } finally {
+    await handle.close();
+  }
+  return path;
 }

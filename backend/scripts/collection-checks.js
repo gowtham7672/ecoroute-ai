@@ -104,6 +104,38 @@ export async function checks({
     ).body.data;
     assert.equal(row.images.length, 3);
     key = row.id;
+    const analysis = "complaints/" + key + "/ai-analysis",
+      image = row.images[0].id;
+    const retry = "admin/ai/reprocess/" + image,
+      annotated = analysis + "/images/" + image + "/annotated";
+    assert.equal(row.images[0].aiStatus, "FAILED");
+    await get(analysis, stranger).expect(404);
+    await get(analysis, w).expect(404);
+    await send(retry, {}, c).expect(403);
+    t.vision.enabled = true;
+    for (let i = 0; i < 2; i++) {
+      const result = (await send(retry, {}, a).expect(200)).body.data;
+      assert.equal(result.status, "COMPLETED");
+      assert.equal(result.detections.length, 3);
+    }
+    t.vision.enabled = false;
+    await get(annotated, stranger).expect(404);
+    await get(annotated, c).expect("Content-Type", /webp/).expect(200);
+    const stored = (await get(analysis, c).expect(200)).body.data[0];
+    assert.equal(stored.detections[1].box.x1, 10);
+    const insights = (await get("admin/ai/detections?limit=1", a).expect(200))
+      .body.data;
+    assert.equal(insights.totals.awaiting, 1);
+    assert.equal(insights.objects[0].count, 3);
+    await patch(
+      "admin/ai/review/" + image,
+      {
+        decision: "CORRECTED",
+        note: "Test correction",
+        attempt: stored.attempt,
+      },
+      a,
+    ).expect(200);
     img = "complaints/" + key + "/images/" + row.images[0].id;
     assert.equal(row.status, "OPEN");
     await get(img).expect(401);

@@ -1,3 +1,4 @@
+import { visionFixture } from "./scripts/vision-fixture.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import "dotenv/config";
 
 test(
   process.env.TEST_BROWSER === "1"
-    ? "Phase 4 browser workflows"
+    ? "Phase 4 and 5 browser workflows"
     : "Isolated MySQL workflows",
   { skip: process.env.TEST_MYSQL !== "1" },
   async (t) => {
@@ -29,6 +30,8 @@ test(
       ADMIN_EMAIL: "admin@example.org",
       ADMIN_PASSWORD: "Az1" + random(),
     });
+    t.vision = await visionFixture(t);
+    t.vision.enabled = process.env.TEST_BROWSER === "1";
     const { env } = await import("./src/config/env.js");
     const root = await mysql.createConnection({
       host: env.DB_HOST,
@@ -99,7 +102,7 @@ test(
         vehicles: 3,
         bin_readings: 0,
         bin_predictions: 0,
-        schema_migrations: 2,
+        schema_migrations: 3,
       }))
         assert.equal((await query("SELECT COUNT(*) n FROM " + table))[0].n, n);
       for (const sql of [

@@ -89,6 +89,12 @@ export async function browserChecks(app, env, person) {
     await click("Submit Complaint");
     await page.getByText("Status timeline").waitFor();
     await page.locator('img[alt="Reported waste"]').waitFor();
+    const detection = page.getByRole("button", { name: /1\. bottle · 75%/ });
+    await detection.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await detection.getAttribute("aria-pressed"), "true");
+    await click("Annotated photo");
+    await page.locator('img[alt="Annotated waste detections"]').waitFor();
     await widths();
     await click("Nearby bins");
     await page.getByRole("columnheader", { name: "Fill" }).waitFor();
@@ -112,6 +118,9 @@ export async function browserChecks(app, env, person) {
     await login(person.email, "citizen", next);
     await logout();
     await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);
+    await go("/admin/ai-insights");
+    await page.getByText("1 suspected dumping photo awaiting review").waitFor();
+    await widths();
     await click("Users");
     await fill({ search: "Updated" });
     await page.locator("select[name=role]").selectOption("CITIZEN");

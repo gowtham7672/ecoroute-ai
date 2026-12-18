@@ -1,3 +1,4 @@
+import { Analysis } from "../components/WasteDetectionViewer";
 import { Activity } from "../components/Activity";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -190,21 +191,25 @@ function Details({ url, task, role }) {
                   View assigned task
                 </Link>
               )}
-              {r.images?.length > 0 && (
-                <div className="panels mt-4">
-                  {r.images.map((i) => (
-                    <Photo
-                      key={i.id}
-                      alt="Reported waste"
-                      src={
-                        "/complaints/" +
-                        (r.complaintId ?? r.id) +
-                        "/images/" +
-                        i.id
-                      }
-                    />
-                  ))}
-                </div>
+              {!task ? (
+                <Analysis id={r.id} admin={role === "admin"} />
+              ) : (
+                r.images?.length > 0 && (
+                  <div className="panels mt-4">
+                    {r.images.map((i) => (
+                      <Photo
+                        key={i.id}
+                        alt="Reported waste"
+                        src={
+                          "/complaints/" +
+                          (r.complaintId ?? r.id) +
+                          "/images/" +
+                          i.id
+                        }
+                      />
+                    ))}
+                  </div>
+                )
               )}
             </Card>
             {(task || r.collection?.completedAt) && (

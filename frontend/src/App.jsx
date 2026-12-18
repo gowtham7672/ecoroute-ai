@@ -27,6 +27,11 @@ import Overview, { Planned } from "./pages/Overview";
 import DashboardLayout from "./layouts/Dashboard";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { PageHeader, Spinner } from "./components/ui";
+const Insights = lazy(() =>
+  import("./components/WasteDetectionViewer").then((m) => ({
+    default: m.Insights,
+  })),
+);
 const Collections = lazy(() => import("./pages/Collections"));
 const Report = lazy(() =>
   import("./components/CollectionForms").then((m) => ({ default: m.Report })),
@@ -56,7 +61,7 @@ const roles = {
     bins: ["Bins", Trash2, <Inventory />],
     vehicles: ["Vehicles", Truck, <Inventory vehicles />],
     routes,
-    "ai-insights": ["AI insights", ScanLine],
+    "ai-insights": ["AI insights", ScanLine, <Insights />],
     hotspots: ["Hotspots", Flame],
     recycling,
     analytics: ["Analytics", ChartColumn],

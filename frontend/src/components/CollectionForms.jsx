@@ -52,7 +52,7 @@ export function Ward({ filter = false, value }) {
     </Load>
   );
 }
-export function Photo({ src, file, alt, small }) {
+export function Photo({ src, file, alt, small, natural, overlay }) {
   const [url, set] = useState("");
   useEffect(() => {
     let object,
@@ -79,16 +79,24 @@ export function Photo({ src, file, alt, small }) {
   if (!url) return <Spinner />;
   if (url === "failed") return <p>Photo unavailable</p>;
   return (
-    <a target="_blank" rel="noreferrer" href={url}>
+    <a
+      className={natural ? "relative block" : undefined}
+      target="_blank"
+      rel="noreferrer"
+      href={url}
+    >
       <img
         className={
-          small
-            ? "h-16 w-20 rounded-lg object-cover"
-            : "rounded-xl w-full h-48 bg-slate-100 object-contain"
+          natural
+            ? "block w-full h-auto"
+            : small
+              ? "h-16 w-20 rounded-lg object-cover"
+              : "rounded-xl w-full h-48 bg-slate-100 object-contain"
         }
         alt={alt}
         src={url}
       />
+      {overlay}
     </a>
   );
 }
@@ -204,6 +212,7 @@ export function Action({
     try {
       const data = prepare ? prepare(form) : Object.fromEntries(form);
       const response = await api.request({
+        ...(url === "/complaints" ? { timeout: 120000 } : {}),
         url,
         method,
         data,

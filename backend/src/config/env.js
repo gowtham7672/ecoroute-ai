@@ -36,6 +36,7 @@ const result = z
     DB_PASSWORD: z.string(),
     DB_NAME: required,
     AI_SERVICE_URL: url,
+    AI_SERVICE_TOKEN: z.string().default(""),
     AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().max(2147483647),
   })
   .safeParse(process.env);

@@ -3,10 +3,12 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.routers.health import router
+from app.routers.vision import router as vision
 
 app = FastAPI(title=settings.service_name, version="0.1.0",
-              description="Municipal intelligence service. Phase 1 provides connectivity checks.")
+              description="Municipal intelligence service. Waste photo analysis.")
 app.include_router(router)
+app.include_router(vision)
 
 
 @app.exception_handler(Exception)

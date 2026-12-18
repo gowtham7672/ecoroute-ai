@@ -1,3 +1,4 @@
+import { vision, processImage } from "./vision.js";
 import { Router } from "express";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
@@ -17,13 +18,14 @@ import { id } from "../validators/auth.js";
 import { report, priority, text } from "../validators/collections.js";
 
 export const complaints = Router();
+complaints.use(vision);
 const citizen = authorize("CITIZEN"),
   admin = authorize("ADMIN");
 const send = (res, data) => res.json({ success: true, data });
 async function details(req, res) {
   const row = await records(req, false, true);
   row.images = await query(
-    "SELECT id,width,height,size_bytes sizeBytes FROM complaint_images WHERE complaint_id=? ORDER BY id",
+    "SELECT id,ai_status aiStatus,width,height,size_bytes sizeBytes FROM complaint_images WHERE complaint_id=? ORDER BY id",
     [row.id],
   );
   row.history = await timeline("complaint", row.id);
@@ -71,7 +73,7 @@ complaints.post(
       );
       for (const file of files)
         await query(
-          "INSERT INTO complaint_images(complaint_id,storage_path,size_bytes,width,height) VALUES(?,?,?,?,?)",
+          "INSERT INTO complaint_images(complaint_id,storage_path,size_bytes,width,height,ai_status) VALUES(?,?,?,?,?,'PENDING')",
           [insertId, ...file],
           db,
         );
@@ -79,6 +81,13 @@ complaints.post(
       return insertId;
     });
     req.params.id = key;
+    for (const image of await query(
+      "SELECT id FROM complaint_images WHERE complaint_id=?",
+      [key],
+    ))
+      await processImage(image.id).catch(() =>
+        console.warn("Analysis scheduling failed"),
+      );
     await details(req, res.status(201));
   },
 );

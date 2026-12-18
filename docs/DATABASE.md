@@ -81,3 +81,7 @@ Run `npm run db:migrate --prefix backend` on the existing schema. Migration `002
 - Tasks flow from ASSIGNED through IN_PROGRESS to COMPLETED. Express locks the target or task and enforces transitions in transactions with corresponding history. Worker IDs reference worker_profiles. uploaded_by and changed_by reference users. Evidence is unique per task and stage. Work notes are private to the assigned worker and administrators.
 - Both photo tables add size_bytes, width and height for the stored WebP. Existing storage_path holds a private relative key. Back up the configured private storage with the database.
 - waste_bins.fill_source records MANUAL edits and COLLECTION resets separately from is_demo. Unknown fill may be NULL. No reading series, predictions or historical simulations are inserted.
+
+## Phase 5
+
+See [migration 003 and review workflow](AI-VISION.md#express-and-storage).
