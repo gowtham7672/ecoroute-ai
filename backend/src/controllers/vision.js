@@ -1,3 +1,4 @@
+import { material } from "../validators/recycling.js";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -16,7 +17,7 @@ import { id } from "../validators/auth.js";
 export const vision = Router();
 const admin = authorize("ADMIN");
 const send = (res, data) => res.json({ success: true, data });
-const fields = `i.id,i.ai_attempt attempt,i.complaint_id complaintId,width,height,ai_status status,ai_error error,ai_model model,ai_ms processingTimeMs,ai_processed processedAt,assessment,ai_review review,review_note reviewNote,annotated_path IS NOT NULL annotated`;
+const fields = `i.id,i.ai_attempt attempt,i.complaint_id complaintId,width,height,ai_status status,ai_error error,ai_model model,ai_ms processingTimeMs,ai_processed processedAt,assessment,dumping_confirmed dumpingConfirmed,verified_material verifiedMaterial,ai_review review,review_note reviewNote,annotated_path IS NOT NULL annotated`;
 async function results(condition, args) {
   const images = await query(
     "SELECT " + fields + " FROM complaint_images i " + condition,
@@ -79,7 +80,7 @@ export async function processImage(key) {
           db,
         );
       await query(
-        "UPDATE complaint_images SET ai_status='COMPLETED',ai_processed=UTC_TIMESTAMP(),ai_model=?,assessment=?,ai_ms=?,annotated_path=?,ai_review=NULL,review_note=NULL WHERE id=?",
+        "UPDATE complaint_images SET ai_status='COMPLETED',ai_processed=UTC_TIMESTAMP(),ai_model=?,assessment=?,ai_ms=?,annotated_path=?,ai_review=NULL,review_note=NULL,dumping_confirmed=NULL,verified_material=NULL WHERE id=?",
         [
           JSON.stringify(model),
           JSON.stringify(assessment),
@@ -104,7 +105,11 @@ vision.get("/complaints/:id/ai-analysis", async (req, res) => {
   const row = await records(req, false, true);
   const images = await results("WHERE complaint_id=? ORDER BY id", [row.id]);
   if (req.user.role !== "ADMIN")
-    for (const image of images) delete image.reviewNote;
+    for (const image of images) {
+      delete image.reviewNote;
+      delete image.verifiedMaterial;
+      delete image.dumpingConfirmed;
+    }
   send(res, images);
 });
 vision.get(
@@ -127,17 +132,28 @@ vision.post("/admin/ai/reprocess/:imageId", admin, async (req, res) => {
 });
 vision.patch("/admin/ai/review/:imageId", admin, async (req, res) => {
   const key = id.parse(req.params.imageId);
-  const { decision, note, attempt } = z
+  const { decision, note, attempt, dumpingConfirmed, verifiedMaterial } = z
     .object({
       decision: z.enum(["APPROVED", "REJECTED", "CORRECTED"]),
       note: z.string().trim().min(1).max(500),
       attempt: z.uuid(),
+      dumpingConfirmed: z.boolean().nullable().optional(),
+      verifiedMaterial: material.nullable().optional(),
     })
     .parse(req.body);
   await transaction(async (db) => {
     const updated = await query(
-      "UPDATE complaint_images SET ai_review=?,review_note=? WHERE id=? AND ai_status='COMPLETED' AND ai_attempt=?",
-      [decision, note, key, attempt],
+      "UPDATE complaint_images SET ai_review=?,review_note=?,dumping_confirmed=IF(?,?,dumping_confirmed),verified_material=IF(?,?,verified_material) WHERE id=? AND ai_status='COMPLETED' AND ai_attempt=?",
+      [
+        decision,
+        note,
+        dumpingConfirmed !== undefined,
+        dumpingConfirmed ?? null,
+        verifiedMaterial !== undefined,
+        verifiedMaterial ?? null,
+        key,
+        attempt,
+      ],
       db,
     );
     requireState(updated.affectedRows);

@@ -46,6 +46,7 @@ const Report = lazy(() =>
 );
 const Inventory = lazy(() => import("./pages/Inventory"));
 const complaints = ["Complaints", ClipboardList, <Collections />];
+const Analytics = lazy(() => import("./pages/Analytics"));
 const Recycling = lazy(() => import("./pages/Recycling"));
 const roles = {
   CITIZEN: {
@@ -76,7 +77,7 @@ const roles = {
     hotspots: ["Waste hotspots", Flame, <Hotspots />],
     priorities: ["Intelligent priority", ListOrdered, <Priorities />],
     recycling: ["Recycling management", Recycle, <Recycling />],
-    analytics: ["Analytics", ChartColumn],
+    analytics: ["Municipal analytics", ChartColumn, <Analytics />],
     settings: ["Settings", Settings],
   },
 };

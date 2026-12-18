@@ -1,0 +1,67 @@
+.analytics .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.analytics .panels {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+.analytics select,
+.analytics input {
+  min-width: 0;
+  max-width: 100%;
+}
+.analytics td,
+.analytics th {
+  padding: 0.65rem 0.8rem;
+}
+@media print {
+  body:has(.analytics)
+    :is(aside, header, .no-print, .leaflet-control-container) {
+    display: none !important;
+  }
+  .workspace:has(.analytics),
+  .analytics,
+  .analytics .stack,
+  .analytics .panels {
+    display: block;
+  }
+  .analytics .report-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .analytics table {
+    white-space: normal;
+    font-size: 8pt;
+    table-layout: fixed;
+  }
+  .analytics td,
+  .analytics th {
+    padding: 2pt;
+  }
+  .analytics section {
+    break-before: page;
+  }
+  .analytics .recharts-responsive-container,
+  .analytics .leaflet-container,
+  .analytics tr {
+    break-inside: avoid;
+  }
+  .analytics .shadow-sm {
+    box-shadow: none;
+    margin-bottom: 10pt;
+  }
+  .analytics {
+    print-color-adjust: exact;
+  }
+}
+.analytics .recharts-responsive-container {
+  overflow: clip;
+}
+.analytics .panels > *,
+.analytics details,
+.analytics label {
+  min-width: 0;
+  max-width: 100%;
+}
+.analytics nav {
+  display: flex;
+}

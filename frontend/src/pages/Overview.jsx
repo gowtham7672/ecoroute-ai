@@ -44,13 +44,6 @@ export const plans = {
       "Locate recurring waste problems and emerging patterns.",
     ],
   ],
-  analytics: [
-    [
-      "Municipal analytics",
-      11,
-      "Compare service performance and collection trends across wards.",
-    ],
-  ],
   settings: [
     [
       "Municipal settings",
@@ -143,6 +136,7 @@ function Admin() {
       <Activity />
       <Shortcuts
         items={[
+          ["analytics", ClipboardList, "Municipal analytics"],
           ["hotspots", MapPin, "Waste hotspots"],
           ["recycling", Recycle, "Recycling management"],
           ["priorities", ClipboardList, "Intelligent priority"],

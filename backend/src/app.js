@@ -1,3 +1,4 @@
+import { analytics } from "./controllers/analytics.js";
 import { recycling } from "./controllers/recycling.js";
 import { planning, workerRoutes } from "./controllers/routes.js";
 import { priorities } from "./controllers/priorities.js";
@@ -41,6 +42,7 @@ app.get(
   authorize("WORKER"),
   assignment,
 );
+app.use("/api/admin/analytics", authenticate, analytics);
 app.use("/api/admin/routes", authenticate, planning);
 app.get("/api/worker/routes", authenticate, authorize("WORKER"), workerRoutes);
 app.use("/api/admin/priorities", authenticate, priorities);

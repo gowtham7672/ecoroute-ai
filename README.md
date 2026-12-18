@@ -2,9 +2,15 @@
 
 AI-powered smart waste management and municipal intelligence platform
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. Phase 8 adds historical hotspots and explainable priority. Phase 9 adds fleet management and capacity-constrained routing. Phase 10 adds private municipal recycling pickups and verified weight tracking. No hardware is required.
+Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. Phase 8 adds historical hotspots and explainable priority. Phase 9 adds fleet management and capacity-constrained routing. Phase 10 adds private municipal recycling pickups and verified weight tracking. Phase 11 adds administrator reporting, filtered CSV downloads and print layouts. No hardware is required.
 
 [Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
+
+## Phase 11 municipal analytics
+
+Back up MySQL and run `npm run db:migrate --prefix backend` on a Phase 10 checkout. Restart Express and React. No new settings or packages are required. Sign in as an administrator and open /admin/analytics. See [reporting definitions, filters, API and limitations](docs/ANALYTICS.md). The default is operational data for 30 UTC calendar days. For seeded wards switch to Demonstration.
+
+Run `TEST_MYSQL=1 TEST_ANALYTICS=1 npm test --prefix backend` for isolated database checks. Add TEST_ANALYTICS=1 to the Chrome command below for responsive analytics and export checks.
 
 ## Phase 10 recycling marketplace
 
@@ -189,7 +195,7 @@ App.jsx generates routes and sidebar links from the same role configuration. Eac
 | --- | --- | --- |
 | /citizen | nearby-bins, report-waste, complaints, complaints/:id, recycling | — |
 | /worker | tasks, tasks/:id, evidence, history, readings, routes, recycling | — |
-| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates, overflow, routes, hotspots, priorities, recycling | analytics, settings |
+| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates, overflow, routes, hotspots, priorities, recycling, analytics | settings |
 
 Read-only Express routes use the existing Bearer middleware.
 

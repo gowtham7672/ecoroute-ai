@@ -58,6 +58,43 @@ export async function browserChecks(app, env, person) {
       await click("Confirm");
       await at("/login");
     }
+    if (process.env.TEST_ANALYTICS === "1") {
+      await go("/login");
+      await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);
+      await go("/admin/analytics");
+      await page.getByText("60%", { exact: true }).first().waitFor();
+      await page.locator(".leaflet-interactive").first().waitFor();
+      await page.locator(".recharts-line").first().waitFor();
+      await page
+        .getByText("View data table", { exact: true })
+        .first()
+        .press("Enter");
+      await widths();
+      await page
+        .getByLabel("Reports and resolutions interval")
+        .selectOption("weekly");
+      await page
+        .locator("select[name=wardId]")
+        .selectOption({ label: "=Synthetic" });
+      await click("Apply filters");
+      await page.getByText("75%", { exact: true }).first().waitFor();
+      const file = page.waitForEvent("download");
+      await click("Export CSV");
+      assert.match((await file).suggestedFilename(), /complaints\.csv/);
+      await page.emulateMedia({ media: "print" });
+      assert.equal(
+        await page.getByText("Print", { exact: true }).isVisible(),
+        false,
+      );
+      await page.emulateMedia({ media: "screen" });
+      await page.locator("select[name=mode]").selectOption("demo");
+      await page.locator("select[name=wardId]").selectOption("");
+      await click("Apply filters");
+      await page.getByText(/DEMONSTRATION · Includes simulation/).waitFor();
+      await widths();
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.env.TEST_RECYCLING === "1") {
       const adminLogin = () =>
         login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);

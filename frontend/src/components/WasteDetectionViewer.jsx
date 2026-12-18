@@ -114,15 +114,67 @@ export function WasteDetectionViewer({ image, admin, reload }) {
               className="grid gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                run(Object.fromEntries(new FormData(e.currentTarget)));
+                const f = new FormData(e.currentTarget);
+                run({
+                  decision: f.get("decision"),
+                  note: f.get("note"),
+                  dumpingConfirmed:
+                    f.get("dumping") === "" ? null : f.get("dumping") === "yes",
+                  verifiedMaterial: f.get("material") || null,
+                });
               }}
             >
               <label>
                 Review decision{" "}
-                <select name="decision">
+                <select
+                  name="decision"
+                  defaultValue={image.review ?? "APPROVED"}
+                >
                   <option>APPROVED</option>
                   <option>REJECTED</option>
                   <option>CORRECTED</option>
+                </select>
+              </label>
+              <p>
+                Record only independently verified facts. Object detections
+                alone cannot establish material or illegal dumping.
+              </p>
+              <label>
+                Dumping finding{" "}
+                <select
+                  name="dumping"
+                  defaultValue={
+                    image.dumpingConfirmed == null
+                      ? ""
+                      : image.dumpingConfirmed
+                        ? "yes"
+                        : "no"
+                  }
+                >
+                  <option value="">Unverified</option>
+                  <option value="yes">Confirmed</option>
+                  <option value="no">Ruled out</option>
+                </select>
+              </label>
+              <label>
+                Verified material{" "}
+                <select
+                  name="material"
+                  defaultValue={image.verifiedMaterial ?? ""}
+                >
+                  <option value="">Unverified</option>
+                  {[
+                    "PLASTIC",
+                    "PAPER",
+                    "CARDBOARD",
+                    "GLASS",
+                    "METAL",
+                    "E_WASTE",
+                    "TEXTILES",
+                    "OTHER",
+                  ].map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
                 </select>
               </label>
               <label>
