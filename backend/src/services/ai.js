@@ -239,3 +239,87 @@ export async function clusterComplaints(input) {
     return null;
   }
 }
+
+const distanceKind = z.enum(["HAVERSINE_ESTIMATE", "ROAD_NETWORK"]);
+const routeMetric = z.number().nonnegative();
+const routeResult = z.object({
+  solverLimitSeconds: z.number().int().min(1).max(10),
+  status: z.enum(["SOLVED", "PARTIAL", "UNASSIGNED"]),
+  source: distanceKind,
+  solverMs: routeMetric,
+  metres: routeMetric,
+  durationSeconds: routeMetric,
+  kg: routeMetric,
+  baselineMetres: routeMetric.nullable(),
+  savedMetres: z.number().nullable(),
+  routes: z.array(
+    z.object({
+      vehicleId: z.number().int(),
+      keys: z.array(z.string()).min(1),
+      kg: routeMetric,
+      utilization: routeMetric.max(100),
+      metres: routeMetric,
+      referenceMetres: routeMetric,
+      durationSeconds: routeMetric,
+      geometrySource: distanceKind,
+      geometry: z
+        .array(
+          z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]),
+        )
+        .min(2)
+        .max(10000),
+    }),
+  ),
+  unassigned: z.array(
+    z.object({ key: z.string(), reason: z.string().max(80) }),
+  ),
+});
+export async function optimize(data, serviceMinutes) {
+  const point = ({ latitude, longitude }) => ({
+    latitude: +latitude,
+    longitude: +longitude,
+  });
+  const body = {
+    start: point(data.start),
+    end: point(data.end),
+    vehicles: data.vehicles.map(({ id, capacity }) => ({ id, capacity })),
+    stops: data.stops.map(
+      ({ code, kg, allowed, priority, score, ...coords }) => ({
+        key: code,
+        kg,
+        allowed,
+        priority,
+        score,
+        ...point(coords),
+      }),
+    ),
+    serviceMinutes,
+  };
+  try {
+    if (!env.AI_SERVICE_TOKEN) return null;
+    const res = await client.post("/api/v1/routes/optimize", body, {
+      headers: { Authorization: "Bearer " + env.AI_SERVICE_TOKEN },
+      maxContentLength: 4000000,
+    });
+    const result = routeResult.parse(res.data);
+    const pending = new Map(body.stops.map((s) => [s.key, s]));
+    const fleet = new Map(body.vehicles.map((v) => [v.id, v.capacity]));
+    for (const r of result.routes) {
+      const cap = fleet.get(r.vehicleId);
+      if (!fleet.delete(r.vehicleId)) return null;
+      let grams = 0;
+      for (const key of r.keys) {
+        const stop = pending.get(key);
+        if (!stop?.allowed.includes(r.vehicleId)) return null;
+        pending.delete(key);
+        grams += Math.round(stop.kg * 1000);
+      }
+      if (grams !== Math.round(r.kg * 1000) || grams > Math.round(cap * 1000))
+        return null;
+    }
+    for (const s of result.unassigned) if (!pending.delete(s.key)) return null;
+    return pending.size ? null : result;
+  } catch {
+    return null;
+  }
+}

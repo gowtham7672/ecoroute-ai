@@ -58,6 +58,34 @@ export async function browserChecks(app, env, person) {
       await click("Confirm");
       await at("/login");
     }
+    if (process.env.TEST_ROUTES === "1") {
+      await go("/login");
+      await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);
+      await go("/admin/routes");
+      await page.getByText("Manage vehicles").press("Enter");
+      await page.getByLabel("Registration number").waitFor();
+      await widths();
+      await page.getByText("Manage vehicles").press("Enter");
+      await page.getByRole("checkbox", { name: /SIM-TRUCK/ }).check();
+      await page.getByRole("checkbox", { name: /C1 ·/ }).check();
+      await page
+        .getByRole("button", { name: "Generate optimized routes" })
+        .press("Enter");
+      await page.locator(".leaflet-marker-icon").first().waitFor();
+      await widths();
+      await click("Assign routes");
+      await click("Publish routes");
+      await page.getByText("OPERATIONAL · PUBLISHED").waitFor();
+      await logout();
+      await login("worker1@example.org", "worker");
+      await go("/worker/routes");
+      await page.getByText("Task and evidence").waitFor();
+      await widths();
+      await click("Task and evidence");
+      await page.waitForURL(/worker\/tasks\/\d+/);
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.env.TEST_HOTSPOTS === "1") {
       await go("/login");
       await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);

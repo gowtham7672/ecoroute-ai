@@ -2,9 +2,20 @@
 
 AI-powered smart waste management and municipal intelligence platform
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. Phase 8 adds historical hotspots and explainable priority. No hardware is required.
+Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. Phase 8 adds historical hotspots and explainable priority. Phase 9 adds fleet management and capacity-constrained routing. No hardware is required.
 
 [Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
+
+## Phase 9 collection routes
+
+See [routing setup, API, solver rules and tests](docs/ROUTING.md). On Phase 8, back up MySQL, activate the existing Python environment and run the following from the root.
+
+```bash
+python -m pip install ortools==9.15.6755
+npm run db:migrate --prefix backend
+```
+
+Restart all three services. The optional OSRM settings are in ai-service/.env.example. Default distances are straight-line estimates. Open /admin/routes for vehicles, depots, drafts and dispatch or /worker/routes for assigned stops. Run `TEST_MYSQL=1 TEST_ROUTES=1 npm test --prefix backend` with FastAPI running. Add TEST_ROUTES=1 to the isolated browser command below for the dispatch workflow.
 
 ## Phase 8 hotspots and priority
 
@@ -171,8 +182,8 @@ App.jsx generates routes and sidebar links from the same role configuration. Eac
 | Prefix | Additional working paths | Planned screens |
 | --- | --- | --- |
 | /citizen | nearby-bins, report-waste, complaints, complaints/:id | recycling |
-| /worker | tasks, tasks/:id, evidence, history, readings | routes |
-| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates, overflow | routes, hotspots, recycling, analytics, settings |
+| /worker | tasks, tasks/:id, evidence, history, readings, routes | — |
+| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates, overflow, routes, hotspots, priorities | recycling, analytics, settings |
 
 Read-only Express routes use the existing Bearer middleware.
 

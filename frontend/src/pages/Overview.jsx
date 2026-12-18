@@ -178,7 +178,9 @@ export default function Overview() {
           )}
         </Load>
         <Activity />
-        <Planned slug="routes" />
+        <Link className="textlink" to="/worker/routes">
+          My collection route
+        </Link>
       </div>
     );
   return (

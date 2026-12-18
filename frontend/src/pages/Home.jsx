@@ -181,8 +181,8 @@ export default function Home() {
           <h2>Current and planned capabilities</h2>
           <p className="mb-8">
             Photo detection, dumping review, duplicate checks, bin forecasts,
-            hotspots and priority scoring are available today. The remaining
-            three capabilities are planned.
+            hotspots, priority scoring and route optimization are available
+            today. The remaining two capabilities are planned.
           </p>
           <Cards items={features} />
         </section>
@@ -226,7 +226,7 @@ export default function Home() {
       <footer className="bg-white border-t border-line">
         <div className="wrap flex items-center gap-6 justify-between flex-wrap py-8">
           <Brand />
-          <p>Phase 8 · Municipal services</p>
+          <p>Phase 9 · Municipal services</p>
           <a href="#overview">Back to top ↑</a>
         </div>
       </footer>

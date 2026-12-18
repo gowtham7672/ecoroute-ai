@@ -153,6 +153,33 @@ export async function checks({
     await patch("admin/complaints/" + key + "/verify", {}, c).expect(403);
     await patch("admin/complaints/" + key + "/verify", {}, a).expect(200);
     await patch("admin/complaints/" + key + "/verify", {}, a).expect(409);
+    const depot = (
+      await send(
+        "admin/routes/depots",
+        {
+          name: "Synthetic",
+          address: "Test",
+          latitude: 17,
+          longitude: 78,
+          active: true,
+          demo: true,
+        },
+        a,
+      ).expect(201)
+    ).body.data.id;
+    const sample = (await get("admin/routes?demo=true", a).expect(200)).body
+      .data;
+    await send(
+      "admin/routes/optimize",
+      {
+        startId: depot,
+        endId: depot,
+        demo: true,
+        vehicles: [sample.vehicles[0].id],
+        stops: [{ key: sample.candidates[0].code, kg: 10, note: "Test" }],
+      },
+      a,
+    ).expect(503);
     await patch(
       "admin/complaints/" + key + "/priority",
       { priority: "HIGH", reason: "Synthetic urgency test" },

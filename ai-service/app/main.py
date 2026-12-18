@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.routers.health import router
+from app.routers.routes import router as routes
 from app.routers.hotspots import router as hotspots
 from app.routers.duplicates import router as duplicates
 from app.routers.predictions import router as predictions
@@ -15,6 +16,7 @@ app.include_router(vision)
 app.include_router(duplicates)
 app.include_router(predictions)
 app.include_router(hotspots)
+app.include_router(routes)
 
 
 @app.exception_handler(Exception)

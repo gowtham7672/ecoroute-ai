@@ -23,3 +23,5 @@ FastAPI owns [model loading and inference](AI-VISION.md). Its current health che
 [Bin overflow prediction](OVERFLOW.md) uses an offline training CLI, a process-local Joblib model in FastAPI, and the existing authenticated Express client. Express alone owns reading snapshots, MySQL persistence, ward checks and reviewable audit events. The React UI keeps manual and simulated histories separate.
 
 [Phase 8](INTELLIGENCE.md) sends coordinates, report IDs, dates, ward IDs, statuses and available weights to FastAPI for historical clustering. Express calculates risk and priority, persists snapshots and handles administrator review.
+
+[Phase 9 routing](ROUTING.md) keeps eligibility, reservations, dispatch and task transitions in Express. FastAPI receives coordinates, stop keys, estimates, priorities and vehicle constraints. Optional OSRM receives only coordinates and routing options. Protect location data by using a trusted private OSRM deployment. The browser never calls the solver or OSRM directly.

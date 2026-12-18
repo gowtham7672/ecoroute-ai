@@ -212,6 +212,7 @@ export function Action({
     try {
       const data = prepare ? prepare(form) : Object.fromEntries(form);
       const response = await api.request({
+        ...(url === "/admin/routes/optimize" ? { timeout: 60000 } : {}),
         ...(url === "/complaints" ? { timeout: 120000 } : {}),
         url,
         method,

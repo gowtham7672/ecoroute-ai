@@ -1,0 +1,27 @@
+ALTER TABLE vehicles ADD name VARCHAR(120), ADD is_active BOOLEAN NOT NULL DEFAULT TRUE;
+CREATE TABLE depots (
+ id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+ name VARCHAR(120) NOT NULL,address VARCHAR(500) NOT NULL,
+ latitude DECIMAL(10,7) NOT NULL CHECK(latitude BETWEEN -90 AND 90),
+ longitude DECIMAL(10,7) NOT NULL CHECK(longitude BETWEEN -180 AND 180),
+ is_active BOOLEAN NOT NULL,is_demo BOOLEAN NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE route_runs (
+ id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+ actor_id INT UNSIGNED NOT NULL,start_id INT UNSIGNED NOT NULL,end_id INT UNSIGNED NOT NULL,
+ is_demo BOOLEAN NOT NULL,
+ status ENUM('DRAFT','ASSIGNED','PUBLISHED','IN_PROGRESS','COMPLETED','CANCELLED') NOT NULL DEFAULT 'DRAFT',
+ parameters JSON NOT NULL,result JSON NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(actor_id) REFERENCES users(id),FOREIGN KEY(start_id) REFERENCES depots(id),FOREIGN KEY(end_id) REFERENCES depots(id),
+ INDEX mode_runs(is_demo,id)
+) ENGINE=InnoDB;
+CREATE TABLE route_claims (
+ resource_key VARCHAR(20) PRIMARY KEY,
+ run_id INT UNSIGNED NOT NULL,
+ FOREIGN KEY(run_id) REFERENCES route_runs(id)
+) ENGINE=InnoDB;
+ALTER TABLE collection_routes ADD run_id INT UNSIGNED NULL, ADD FOREIGN KEY(run_id) REFERENCES route_runs(id),
+ ADD capacity_kg DECIMAL(12,3), ADD utilization DECIMAL(5,2),
+ ADD UNIQUE KEY run_vehicle(run_id,vehicle_id), ADD INDEX worker_routes(worker_id,status);
+ALTER TABLE route_stops ADD INDEX task_route(task_id,route_id);

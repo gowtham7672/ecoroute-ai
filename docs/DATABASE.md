@@ -97,3 +97,9 @@ Migration 005 extends waste_bins, bin_readings and bin_predictions without rewri
 ## Phase 8
 
 Migration 006 creates hotspot_runs and links new waste_hotspots rows to their run. Existing rows remain untouched. The largest member ward (lowest ID on ties) is the summary ward. JSON preserves all wards and the measured properties. hotspot_members links the selected reports to each cluster. priority_scores stores calculation snapshots, inputs and weights. priority_overrides records administrator decisions, including null levels on restoration. Both histories include actor and time and are indexed by complaint and ID. The current numeric score and effective level remain on complaints for sorting and assignment. See [rules and API](INTELLIGENCE.md).
+
+## Phase 9
+
+[Migration 007](../database/migrations/007_routing.sql) extends vehicles with name and activation. Existing registrations remain usable as display names. Depots have bounded coordinates and immutable demo mode through the API. route_runs references its creator and both depots. The JSON parameters preserve selected vehicles, workers, demands, notes, priorities, task IDs and locations. The result records solver settings, routes, time, distance sources, utilization, comparison and all omissions. Drafts and demo previews create no tasks.
+
+route_claims uses a unique resource key per vehicle, worker and target. Assignment claims resources transactionally. Publication populates collection_routes and route_stops using existing worker, vehicle and task foreign keys. Run and vehicle pairs are unique. The legacy per-vehicle baseline_distance_km field records that vehicle's served subset in original input order, using the feasible optimized sequence if the original order crosses an unreachable arc. The UI uses only the separate fleet baseline in route_runs.result. Cancellation and completion release reservations. All stops retain their history. See [routing API and lifecycle](ROUTING.md).

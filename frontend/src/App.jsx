@@ -35,6 +35,7 @@ const Insights = lazy(() =>
     default: m.Insights,
   })),
 );
+const Planning = lazy(() => import("./pages/Planning"));
 const Hotspots = lazy(() => import("./pages/Hotspots"));
 const Priorities = lazy(() => import("./pages/Priorities"));
 const Overflow = lazy(() => import("./pages/Overflow"));
@@ -45,7 +46,6 @@ const Report = lazy(() =>
 );
 const Inventory = lazy(() => import("./pages/Inventory"));
 const complaints = ["Complaints", ClipboardList, <Collections />],
-  routes = ["Routes", Map],
   recycling = ["Recycling", Recycle];
 const roles = {
   CITIZEN: {
@@ -57,7 +57,7 @@ const roles = {
   WORKER: {
     readings: ["Bin readings", Gauge, <Overflow worker />],
     tasks: ["Tasks", ClipboardList, <Collections task />],
-    routes,
+    routes: ["My collection route", Map, <Planning worker />],
     evidence: ["Evidence", Camera, <Collections task mode="evidence" />],
     history: ["History", History, <Collections task mode="history" />],
   },
@@ -69,7 +69,7 @@ const roles = {
     complaints,
     bins: ["Bins", Trash2, <Inventory />],
     vehicles: ["Vehicles", Truck, <Inventory vehicles />],
-    routes,
+    routes: ["Route optimization", Map, <Planning />],
     "ai-insights": ["AI insights", ScanLine, <Insights />],
     duplicates: ["Duplicate complaints", CopyCheck, <Duplicates />],
     hotspots: ["Waste hotspots", Flame, <Hotspots />],

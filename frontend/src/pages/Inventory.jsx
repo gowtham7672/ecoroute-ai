@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { BinForm, Assign } from "../components/CollectionForms";
 import { Modal, Button } from "../components/ui";
@@ -105,6 +106,11 @@ export default function Inventory({ vehicles, map }) {
             <BinForm row={edit.row} done={done} />
           )}
         </Modal>
+      )}
+      {vehicles && (
+        <Link className="textlink" to="/admin/routes">
+          Manage vehicles and depots
+        </Link>
       )}
       <Load key={version} url={vehicles ? "/admin/vehicles" : "/bins"}>
         {(rows) => (
