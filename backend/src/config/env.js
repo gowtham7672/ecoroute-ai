@@ -36,6 +36,13 @@ const result = z
     DB_PASSWORD: z.string(),
     DB_NAME: required,
     AI_SERVICE_URL: url,
+    PICKUP_DURATION_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(480)
+      .default(30),
+    PICKUP_BUFFER_MINUTES: z.coerce.number().int().min(0).max(240).default(15),
     HOTSPOT_EPS_M: z.coerce.number().int().min(1).max(5000).default(250),
     HOTSPOT_MIN_SAMPLES: z.coerce.number().int().min(2).max(100).default(3),
     HOTSPOT_DAYS: z.coerce.number().int().min(1).max(90).default(30),

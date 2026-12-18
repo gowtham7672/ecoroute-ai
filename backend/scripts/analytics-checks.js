@@ -214,6 +214,40 @@ export async function analyticsChecks({
         [listing, admin, event],
       );
   }
+  if (process.env.TEST_BENCHMARK === "1") {
+    const [size] = await query(
+      "SELECT (SELECT COUNT(*) FROM complaints) reports,(SELECT COUNT(*) FROM waste_bins) bins,(SELECT COUNT(*) FROM collection_tasks) tasks,(SELECT COUNT(*) FROM recycling_listings) listings,(SELECT COUNT(*) FROM route_runs) plans",
+    );
+    const times = [];
+    let errors = 0;
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        for (let n = 0; n < 15; n++) {
+          const start = performance.now();
+          try {
+            const r = await read();
+            assert.equal(r.complaints.summary.total, 5);
+          } catch {
+            errors++;
+          }
+          times.push(performance.now() - start);
+        }
+      }),
+    );
+    times.sort((a, b) => a - b);
+    console.log(
+      "Local benchmark",
+      JSON.stringify({
+        size,
+        requests: times.length,
+        errors,
+        p50: times[29],
+        p95: times[56],
+        max: times.at(-1),
+      }),
+    );
+    assert.equal(errors, 0);
+  }
   if (process.env.TEST_BROWSER === "1")
     return (await import("./browser-checks.js")).browserChecks(
       app,

@@ -126,17 +126,44 @@ export async function recyclingChecks({
         a,
       ).expect(409);
       await patch(path + "/assign", schedule, a).expect(200);
-      const [{ id: binId }] = await query(
+      const [{ id: demoBin }] = await query(
         "SELECT id FROM waste_bins WHERE ward_id=? LIMIT 1",
         [ward.id],
       );
+      const { insertId: binId } = await query(
+        "INSERT INTO waste_bins(bin_code,ward_id,name,latitude,longitude,capacity_kg,waste_type,status) SELECT 'TEST-ONLY',id,'Disposable test',17,78,100,'DRY','ACTIVE' FROM wards WHERE ward_code='DEMO-1'",
+      );
       await send("admin/tasks", { ...schedule, binId }, a).expect(409);
+      await send(
+        "admin/tasks",
+        {
+          ...schedule,
+          binId: demoBin,
+          scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+        },
+        a,
+      ).expect(409);
+      assert.deepEqual(
+        (await get("bins", c)).body.data.map((r) => r.id),
+        [binId],
+      );
       await patch(path + "/assign", schedule, a).expect(409);
       const conflict = await make();
       await patch(conflict + "/approve", { material: form.material }, a).expect(
         200,
       );
       await patch(conflict + "/assign", schedule, a).expect(409);
+      for (const delta of [-44, 29, 44])
+        await patch(
+          conflict + "/assign",
+          {
+            ...schedule,
+            scheduledAt: new Date(
+              Date.parse(schedule.scheduledAt) + delta * 60000,
+            ).toISOString(),
+          },
+          a,
+        ).expect(409);
       const later = {
         ...schedule,
         scheduledAt: new Date(Date.now() + 7200000).toISOString(),
@@ -241,6 +268,35 @@ export async function recyclingChecks({
         a,
       ).expect(200);
       await patch(special + "/assign", schedule, a).expect(409);
+    },
+  );
+  await t.test(
+    "simultaneous pickup slots serialize and exact boundaries are free",
+    async () => {
+      const paths = [await make(), await make()];
+      await get(root + "?page=0", c).expect(400);
+      const page1 = (await get(root + "?page=1&limit=1", c).expect(200)).body
+        .data;
+      const page2 = (await get(root + "?page=2&limit=1", c).expect(200)).body
+        .data;
+      assert.equal(page1.length, 1);
+      assert.notEqual(page1[0].id, page2[0].id);
+      for (const p of paths)
+        await patch(p + "/approve", { material: form.material }, a).expect(200);
+      const time = Date.now() + 6 * 3600000;
+      const book = (path, minutes) =>
+        patch(
+          path + "/assign",
+          {
+            ...schedule,
+            scheduledAt: new Date(time + minutes * 60000).toISOString(),
+          },
+          a,
+        );
+      const results = await Promise.all(paths.map((p, i) => book(p, i * 10)));
+      assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+      const won = results.findIndex((r) => r.status === 200);
+      await book(paths[1 - won], won * 10 + 45).expect(200);
     },
   );
 }

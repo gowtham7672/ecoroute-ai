@@ -19,7 +19,7 @@ Administrators may cancel pending, approved, assigned or in-progress requests wi
 
 Electronic waste requires explicit administrator confirmation of specialist arrangements both at approval and scheduling. Confirm authorization outside the application. The software does not certify worker qualifications. If a pickup appears unsafe, pause and report it. Do not handle potentially hazardous material without the appropriate municipal procedure and trained personnel.
 
-The preferred date is a request. The scheduled time is entered locally and transmitted as ISO UTC. Scheduling checks worker availability, ward and active bookings in the same UTC minute across recycling and ordinary tasks. It does not estimate job duration, travel or overlapping shifts. A worker may start an assigned pickup before its scheduled time.
+The preferred date is a request. The scheduled time is entered locally and transmitted as ISO UTC. Scheduling locks the worker profile and checks current availability, ward and ASSIGNED or IN_PROGRESS bookings inside the same transaction. PICKUP_DURATION_MINUTES (1–480, default 30) plus PICKUP_BUFFER_MINUTES (0–240, default 15) defines a half-open estimated slot at UTC second precision. Two starts exactly 45 minutes apart are allowed under the defaults. Closer starts conflict in either order between pickups or between a pickup and an ordinary task. Ordinary task groups can still share a route start. The same global estimate applies to existing bookings on the next assignment check. Changing it does not rewrite history or reschedule prior conflicts. The buffer is an allowance only. There is no live travel-time, shift or overrun calculation. A worker may start an assigned pickup before its scheduled time.
 
 ## Express API
 
@@ -28,7 +28,7 @@ Use the existing Bearer JWT and the /api/recycling prefix. Responses use the sta
 | Method and suffix | Access and payload |
 |---|---|
 | POST / | Citizen multipart listing fields plus one to three images under the repeated images field |
-| GET / | Role-scoped list. Optional search (title), material, wardId, date (preferred YYYY-MM-DD) and status |
+| GET / | Role-scoped list. Optional page and limit (up to 100, UI requests 20, omitting both retains legacy full list), search (title), material, wardId, date (preferred YYYY-MM-DD) and status |
 | GET /stats | Citizen's personal totals or administrator's overall aggregates |
 | GET /:id | Scoped pickup details, history and allowed photo IDs |
 | GET /:id/photos/:photoId | Authenticated listing photo or authorized evidence |

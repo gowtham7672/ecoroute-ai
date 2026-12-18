@@ -41,3 +41,15 @@ ai-service/outputs/
 # Phase 7 generated simulation and local model
 ai-service/datasets/overflow*.json
 ai-service/models/overflow*.joblib*
+.conda/
+conda-env/
+backups/
+*.sql.gz
+*.dump
+*.bak
+*.sql
+!database/init.sql
+!database/migrations/*.sql
+playwright-report/
+test-results/
+*.tsbuildinfo

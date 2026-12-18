@@ -208,6 +208,23 @@ export async function checks({
       a,
     );
   await t.test(
+    "demo bins stay outside worker dispatch and manual readings",
+    async () => {
+      const [sample] = await query(
+        "SELECT id FROM waste_bins WHERE ward_id=? AND is_demo=1 LIMIT 1",
+        [wardId],
+      );
+      await assign({ binId: sample.id }).expect(409);
+      const visible = (await get("overflow", w).expect(200)).body.data;
+      assert.ok(visible.every((row) => !row.demo));
+      await send(
+        "overflow/" + sample.id + "/readings",
+        { fill: 12, area: "OTHER" },
+        w,
+      ).expect(403);
+    },
+  );
+  await t.test(
     "worker eligibility, bin updates, concurrent assignment",
     async () => {
       await get("admin/eligible-workers?wardId=" + wardId, a).expect(200);
@@ -227,6 +244,12 @@ export async function checks({
           a,
         ).expect(201)
       ).body.data.id;
+      await patch(
+        "admin/bins/" + binId + "/status",
+        { status: "MAINTENANCE" },
+        a,
+      ).expect(200);
+      assert.deepEqual((await get("bins", c).expect(200)).body.data, []);
       await patch("admin/bins/" + binId, { fill: 101 }, a).expect(400);
       await patch("admin/bins/" + binId, { fill: 85 }, a).expect(200);
       await patch(

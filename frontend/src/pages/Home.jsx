@@ -212,10 +212,10 @@ export default function Home() {
         <section className="bg-primary text-white py-14">
           <div className="wrap">
             <h2>Keep useful materials in circulation</h2>
-            <p className="text-emerald-50 max-w-xl mb-6">
-              Separating wet and dry waste helps keep recyclables clean. Our
-              planned route tools aim to reduce unnecessary trips. Create a
-              citizen account to explore the bin map today.
+            <p className="max-w-xl mb-6" style={{ color: "inherit" }}>
+              Separating wet and dry waste helps keep recyclables clean. Create a
+              citizen account to request a recycling pickup or find active
+              municipal bins.
             </p>
             <a className="status bg-white w-fit" href="/register">
               Create an account

@@ -91,10 +91,11 @@ export async function assignTask(db, v, actor, runId = 0) {
         db,
       )
     : await one(
-        "SELECT ward_id,status FROM waste_bins WHERE id=? FOR UPDATE",
+        "SELECT ward_id,status,is_demo FROM waste_bins WHERE id=? FOR UPDATE",
         [v.binId],
         db,
       );
+  requireState(!target.is_demo, "Demonstration bins cannot be dispatched.");
   requireState(
     !target.duplicate_of_id,
     "Assign collection to the primary complaint only.",
@@ -103,7 +104,12 @@ export async function assignTask(db, v, actor, runId = 0) {
     target.status === (v.complaintId ? "VERIFIED" : "ACTIVE"),
     "Select a verified complaint or active bin.",
   );
-  await pickupWorker(db, v.workerId, target.ward_id, new Date(v.scheduledAt));
+  const scheduledAt = await pickupWorker(
+    db,
+    v.workerId,
+    target.ward_id,
+    new Date(v.scheduledAt),
+  );
   const level = target.priority_level ?? v.priority ?? "MEDIUM";
   const { insertId } = await query(
     `INSERT INTO collection_tasks(task_number,complaint_id,bin_id,worker_id,assigned_by,priority_level,status,scheduled_at) VALUES(?,?,?,?,?,?,'ASSIGNED',?)`,
@@ -114,7 +120,7 @@ export async function assignTask(db, v, actor, runId = 0) {
       v.workerId,
       actor,
       level,
-      new Date(v.scheduledAt),
+      scheduledAt,
     ],
     db,
   );

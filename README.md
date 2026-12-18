@@ -1,10 +1,96 @@
 # EcoRoute AI
 
-AI-powered smart waste management and municipal intelligence platform
+A software-only waste reporting, collection and recycling system. A photograph alone cannot tell a dispatcher whether another crew is already assigned, a bin is full or a pickup was completed. EcoRoute connects reports, human decisions, field evidence and municipal reporting in one workflow.
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. Phase 8 adds historical hotspots and explainable priority. Phase 9 adds fleet management and capacity-constrained routing. Phase 10 adds private municipal recycling pickups and verified weight tracking. Phase 11 adds administrator reporting, filtered CSV downloads and print layouts. No hardware is required.
+- **Citizens** register, submit a location and photo, follow the complaint timeline, find active bins and request recycling pickups.
+- **Administrators** verify reports, review automated findings, assign work, manage bins and vehicles, plan routes, verify recycling weights and export reports.
+- **Workers** see assigned tasks and routes, record manual readings, upload collection evidence and complete pickups.
 
-[Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
+[Setup](#local-setup) · [Run](#start-three-terminals-from-the-repository-root) · [Tests](#verification) · [Final report](docs/FINAL-REPORT.md) · [Roadmap](docs/ROADMAP.md)
+
+![Administrator analytics in Chrome with a disposable test database](docs/images/analytics.png)
+
+*Real browser capture of the test application. The selected operational filter exercises synthetic fixtures in a disposable database. It shows no municipal performance data.*
+
+## System design
+
+```mermaid
+flowchart LR
+  U[Citizen / Worker / Admin] --> R[React + Leaflet]
+  R -->|REST and authenticated photos| E[Express]
+  R -->|Map tiles| T[OpenStreetMap]
+  E -->|Transactions| D[(MySQL)]
+  E --> P[Private uploads]
+  E -->|Internal bearer token| F[FastAPI]
+  F --> M[Local YOLO11n and Random Forest]
+  F --> A[pHash / DBSCAN / OR-Tools]
+  F -. Optional driving distances .-> O[Authorized OSRM]
+```
+
+Express enforces ownership, roles, ward checks and state transitions. MySQL links accounts, refresh sessions, wards and assets to complaints, review records, readings, forecasts, tasks, evidence, route reservations, recycling requests and audit history. Analytics reads existing records during AI outages. See [architecture](docs/ARCHITECTURE.md) and [schema](docs/DATABASE.md).
+
+| Capability | Method and limit |
+|---|---|
+| Waste detection and classification | YOLO11n detects bottles and cups. A reviewer verifies material. |
+| Dumping review | Context and visual evidence trigger suspicion. Administrators decide. |
+| Duplicate detection | 64-bit pHash within 8 bits, Haversine within 100 m and time within 24 hours by default. Viewpoint changes can defeat matching. |
+| Virtual overflow | Random Forest forecasts 24 and 48 hours from recorded inputs. Training and evaluation use simulation. |
+| Hotspots | Geographic DBSCAN describes recurring historical reports. |
+| Explainable priority | Weighted factors are rescaled when information is missing. Overrides are audited. |
+| Routing | OR-Tools enforces capacity and assignment constraints. Without authorized OSRM, distances are straight-line estimates. |
+| Recycling | Municipal pickup scheduling, evidence and verified completed weight. No payments. |
+| Analytics | UTC reporting windows, ward filters, source separation, CSV and printing. |
+
+## Security and remaining work
+
+Use HTTPS and secure cookies outside local development. Keep FastAPI private, restrict MySQL grants, and treat photos, model artifacts and backups as sensitive. Never commit local credentials. Review the [model license](ai-service/models/README.md) before distribution. Before operational use, survey sites, validate models on local observations, verify an authorized road network, review realistic scheduling and conduct independent security, load and accessibility checks.
+
+## Repository layout
+
+```text
+.
+├── AGENTS.md, README.md, .gitignore, package-lock.json
+├── frontend/         package manifests, Vite config, index.html and .env.example
+│   └── src/          api, assets, components, context, hooks, layouts, pages, routes, utils
+├── backend/          package manifests, .env.example and Node test suites
+│   ├── scripts/      migrations, administration, demo import and isolated test workflows
+│   └── src/          config, controllers, middleware, repositories, routes, services, utils, validators
+├── ai-service/       requirements.txt, .env.example and test_yolo_local.py
+│   ├── app/          config, main, routers, schemas, security and services
+│   ├── tests/        pytest suites
+│   └── datasets/, models/, training/   local artifacts and model setup notes
+├── database/         init.sql and migrations/001–010
+└── docs/             architecture, data model, module references, images and final report
+```
+
+## Phase 12 setup and demonstration
+
+For a fresh installation start with [Local setup](#local-setup), then initialize MySQL and the administrator below. The versioned sections are upgrade references. Existing Phase 11 installations need no new migration or runtime dependency. Back up the database before seeding. Restart Express and React after updating.
+
+1. Generate a separate service secret using `openssl rand -hex 32`. Set the same `AI_SERVICE_TOKEN` in the backend and AI service only. Generate the JWT secret independently. Never put secrets in Vite variables.
+2. Follow the [pinned YOLO download and checksum instructions](ai-service/models/README.md). Use only trusted local model artifacts. From the repository root, train the simulated overflow model once if missing.
+
+```bash
+(cd ai-service && .venv/bin/python -m app.services.prediction.dataset)
+(cd ai-service && .venv/bin/python -m app.services.prediction.train)
+```
+
+3. **Optional demo** after migration, run `npm run db:seed --prefix backend`, then `(cd backend && node scripts/simulated-readings.js)`. Repeating the seed restores mapped reference points for the five demo wards and ten matching demo bins. IDs and history stay intact. The import adds 3,600 historical simulated readings. Select **Show demonstration bins only** in administrator Bins, **Simulated scenario** in Overflow and **Demonstration** in Analytics. Use demonstration mode in Routes with a demo depot. Demo previews cannot be published.
+4. **Operational setup** requires genuine ward rows supplied by the operator in MySQL. Use unique ward codes, approved names and coordinates, with is_demo=0. In administrator Bins choose Create bin, enter a unique code, verified coordinates, ward, capacity and type. Keep unconfirmed sites inactive. Check the map before activation. A bin has its own source flag independent of the ward. Never use the operational form to create sample data. Citizens see active operational bins only. No device location or distance ranking is implied.
+5. **Scheduling** uses 30 estimated service minutes plus a 15-minute buffer. Override PICKUP_DURATION_MINUTES and PICKUP_BUFFER_MINUTES in backend/.env and restart Express. See [scheduling semantics](docs/RECYCLING.md).
+6. **Isolated workflow demonstrations** use the test commands below. These create disposable databases and isolated uploads for synthetic complaints, hotspot history, workers, fleet, depot, routes, recycling and analytics. They require a local test account with CREATE and DROP DATABASE privileges. No synthetic accounts or performance rows are seeded into the working database.
+
+```bash
+# Run from the root with FastAPI available and both models prepared.
+# For the live image workflow supply your own local ai-service/garbage.png.
+TEST_MYSQL=1 TEST_DUPLICATE_FLOW=1 TEST_VISION=1 TEST_DUPLICATES=1 npm test --prefix backend
+for suite in OVERFLOW HOTSPOTS ROUTES RECYCLING ANALYTICS; do
+  env TEST_MYSQL=1 "TEST_${suite}=1" npm test --prefix backend || break
+done
+TEST_MYSQL=1 TEST_ANALYTICS=1 TEST_BENCHMARK=1 npm test --prefix backend
+```
+
+For the browser matrix use the [Chrome setup](#optional-chrome-test) and repeat its last command once per suite flag. To inspect accessibility, add axe-core to the temporary QA directory and set TEST_AXE=1. The output lists findings separately from test assertions.
 
 ## Phase 11 municipal analytics
 
@@ -83,7 +169,7 @@ Follow [AI vision setup](docs/AI-VISION.md) for migration 003, CPU dependencies,
 
 ## Local setup
 
-Tested with Node 24.11.0, npm 11.6.1 and Python 3.14.6. Install MySQL and its command-line client for the database check. Run these commands once from the repository root. Keep existing local configuration if present.
+Tested with Node 24.11.0, npm 11.6.1 and Python 3.12.16. Install MySQL and its command-line client for the database check. Run these commands once from the repository root. Keep existing local configuration if present.
 
 ```bash
 cp -n frontend/.env.example frontend/.env
@@ -172,6 +258,9 @@ Open [EcoRoute AI](http://localhost:5173), [development status](http://localhost
 
 ## Verification
 
+The final local matrix recorded **192 passing executions, 0 failures and 27 conditional skips** across 14 Node configurations and pytest. Shared cases repeat. There were 46 distinct passing Node labels and 24 Python tests. Chrome, the production build and whitespace checks were exercised. See the [test breakdown, benchmarks, defects and manual acceptance guide](docs/FINAL-REPORT.md#regression-matrix).
+
+
 ```bash
 npm test --prefix backend
 TEST_MYSQL=1 npm test --prefix backend
@@ -201,7 +290,7 @@ Read-only Express routes use the existing Bearer middleware.
 
 | GET path | Access and data |
 | --- | --- |
-| /api/bins | Signed-in users. Inventory, coordinates, nullable fill percentage and demo flag |
+| /api/bins | Administrators receive inventory including demo rows. Other authenticated roles receive active operational bins only |
 | /api/worker/assignment | Worker. Own employee code, ward and availability |
 | /api/admin/dashboard/summary | Admin. Account totals and inventory counts including demo subtotals |
 | /api/admin/vehicles | Admin. Fleet, assigned worker name and demo flag |
@@ -211,7 +300,7 @@ OpenStreetMap supplies map tiles. The map fits stored bin coordinates without re
 ### Manual checks
 
 1. Initialize a local test database, seed it and create an administrator as above. Start the three services. Open /admin/users in a signed-out window and check the login redirect.
-2. Register a citizen, try the same email again, then log in. Reload the dashboard, open Nearby bins and compare the ten demo markers with their table rows. Visit /admin/users and check for 403.
+2. Register a citizen, try the same email again, then log in. Reload the dashboard, open Nearby bins and check the empty state or compare active operational markers with their rows. Visit /admin/users and check for 403.
 3. Edit the profile, clear the phone, change the password and log back in with the new password. Log out and reload.
 4. Log in as administrator. Compare counts with MySQL, search and filter Users, inspect details, deactivate and reactivate a test citizen. Check the inventory tables. Create a worker with a unique code and a seeded ward.
 5. Log in as the worker. Check ward and availability, verify admin access is denied and inspect assigned tasks. Check Tab focus, Escape dismissal, sidebar collapse and mobile drawer. At narrow widths scroll tables within their cards.
@@ -223,7 +312,7 @@ Phase 4 connects citizen reports, administrative review, virtual bins and worker
 ### Status and permissions
 
 - A citizen creates an OPEN complaint. An administrator can verify it (VERIFIED) or reject it (REJECTED) with a public reason. The original manual edit form supports OPEN and VERIFIED reports and requires a reason. Phase 8 supports all active primary reports, with LOW, MEDIUM, HIGH and CRITICAL levels and legacy URGENT support. At assignment the complaint's existing priority wins, followed by the administrator's selection, then MEDIUM by default.
-- An administrator selects exactly one VERIFIED complaint or ACTIVE bin and one active WORKER account with an AVAILABLE profile in that ward. The worker ID is the profile ID. Schedule a future UTC instant. The form converts local time to UTC. Workers may have several stops. A target can have one active task. Bin editing is locked during collection.
+- An administrator selects exactly one VERIFIED complaint or ACTIVE operational bin and one active WORKER account with an AVAILABLE profile in that ward. The worker ID is the profile ID. Schedule a future UTC instant. The form converts local time to UTC. Workers may have several stops. A target can have one active task. Bin editing is locked during collection.
 - Task states are ASSIGNED → IN_PROGRESS → COMPLETED. Linked reports progress through ASSIGNED → IN_PROGRESS → RESOLVED. Starting a task enables one BEFORE image followed by one AFTER image. Completion requires both and positive kilograms with up to three decimal places. Bin completion marks the bin emptied, records collection time and resets fill to 0 with source COLLECTION. This is an operational reset, not a sensor reading.
 - Citizens see only their own reports, rejection reasons, collection times, weights and completed evidence. Administrators review all records. Workers see their tasks and linked reports. Citizens receive no worker contact data or collection notes. History responses omit internal notes.
 
@@ -256,7 +345,7 @@ Use multipart/form-data for the two upload endpoints. Let the browser set the bo
 
 - Complaint fields are title (1–120), description (1–2000), latitude (-90 to 90), longitude (-180 to 180), address (1–500), wardId, locationType (STREET, PUBLIC_SPACE, RESIDENTIAL, COMMERCIAL or OTHER) and one to three files under the repeated images key. The server derives ownership.
 - Evidence fields are evidenceType (BEFORE or AFTER) and a single file under image.
-- Bin fields are code, name, wardId, latitude, longitude, capacity in kg, type (WET, DRY, MIXED, RECYCLABLE or HAZARDOUS), status (ACTIVE, INACTIVE or MAINTENANCE) and optional fill (0–100 or null). Manually entered values are labeled MANUAL. Existing demo flags are preserved. Demo bin assignments are labeled in task counts and excluded from collected weight totals.
+- Bin fields are code, name, wardId, latitude, longitude, capacity in kg, type (WET, DRY, MIXED, RECYCLABLE or HAZARDOUS), status (ACTIVE, INACTIVE or MAINTENANCE) and optional fill (0–100 or null). Manually entered values are labeled MANUAL. Existing demo flags are preserved. Historical demo bin assignments are labeled in task counts and excluded from collected weight totals.
 
 ### Private photos
 

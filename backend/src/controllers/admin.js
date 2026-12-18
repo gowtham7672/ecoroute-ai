@@ -3,7 +3,7 @@ import { query, transaction } from "../repositories/database.js";
 import { user, create, fields } from "../repositories/users.js";
 import { revokeAll } from "../repositories/sessions.js";
 import * as schema from "../validators/auth.js";
-import { authenticate, authorize, fail } from "../middleware/auth.js";
+import { authorize, fail } from "../middleware/auth.js";
 
 const audit = (actor, action, target, db) =>
   query(
@@ -13,7 +13,7 @@ const audit = (actor, action, target, db) =>
   );
 const missing = () => fail(404, "User not found");
 export const admin = Router();
-admin.use(authenticate, authorize("ADMIN"));
+admin.use(authorize("ADMIN"));
 export async function wards(req, res) {
   res.json({
     success: true,
@@ -118,9 +118,13 @@ admin.patch("/users/:id/status", async (req, res) => {
 export async function bins(req, res) {
   res.json({
     success: true,
-    data: await query(`SELECT b.id,b.name,b.bin_code AS code,b.ward_id wardId,b.fill_source fillSource,b.last_collected_at lastCollectedAt,EXISTS(SELECT 1 FROM collection_tasks t WHERE t.active_target=CONCAT('B',b.id)) activeTask,w.name AS ward,b.latitude,b.longitude,
+    data: await query(
+      `SELECT b.id,b.name,b.bin_code AS code,b.ward_id wardId,b.fill_source fillSource,b.last_collected_at lastCollectedAt,EXISTS(SELECT 1 FROM collection_tasks t WHERE t.active_target=CONCAT('B',b.id)) activeTask,w.name AS ward,b.latitude,b.longitude,
  b.capacity_kg AS capacity,b.current_fill_level AS fill,b.waste_type AS type,b.status,b.is_demo AS isDemo
- FROM waste_bins b JOIN wards w ON w.id=b.ward_id ORDER BY b.id`),
+ FROM waste_bins b JOIN wards w ON w.id=b.ward_id
+ WHERE ? OR (b.is_demo=0 AND b.status='ACTIVE') ORDER BY b.id`,
+      [req.user.role === "ADMIN"],
+    ),
   });
 }
 export async function assignment(req, res) {

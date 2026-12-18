@@ -36,7 +36,8 @@ export async function list(req) {
     status: "l.status",
   };
   const conditions = [where];
-  for (const [key, value] of Object.entries(filters.parse(req.query))) {
+  const { page, limit, ...criteria } = filters.parse(req.query);
+  for (const [key, value] of Object.entries(criteria)) {
     conditions.push(
       key === "search" ? "LOCATE(?,l.title)>0" : fields[key] + "=?",
     );
@@ -51,8 +52,15 @@ export async function list(req) {
       conditions.join(" AND ") +
       (req.user.role === "WORKER"
         ? " ORDER BY r.scheduled_at,l.id"
-        : " ORDER BY l.id DESC"),
-    args,
+        : " ORDER BY l.id DESC") +
+      (page || limit ? " LIMIT ? OFFSET ?" : ""),
+    page || limit
+      ? [
+          ...args,
+          String(limit ?? 20),
+          String(((page ?? 1) - 1) * (limit ?? 20)),
+        ]
+      : args,
   );
 }
 export async function stats(user, db) {

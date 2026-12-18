@@ -37,6 +37,9 @@ def test_phash():
     a = digest(photo)
     assert distance(a, digest(photo)) == 0
     assert distance(a, digest(photo.resize((150, 125)))) <= 8
+    unrelated = Image.new("RGB", (300, 250), "black")
+    ImageDraw.Draw(unrelated).rectangle((140, 80, 250, 235), fill="white")
+    assert distance(a, digest(unrelated)) > 8
     assert distance(a, digest(photo.rotate(180))) > 8
     assert distance("0"*16, "F"*16) == 64
 

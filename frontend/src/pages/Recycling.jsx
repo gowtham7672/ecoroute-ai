@@ -23,6 +23,7 @@ import {
   Card,
   Button,
   Badge,
+  Pagination,
   Input,
   Textarea,
   StatCard,
@@ -211,32 +212,34 @@ function Summary({ admin }) {
           {admin && s.total > 0 && (
             <Card>
               <h2>Requests by material</h2>
-              <ResponsiveContainer
-                width="100%"
-                height={70 + 38 * s.categories.length}
-              >
-                <BarChart
-                  layout="vertical"
-                  data={s.categories.map((c) => ({
-                    ...c,
-                    name: display(c.material),
-                  }))}
+              <div className="min-w-0 overflow-hidden">
+                <ResponsiveContainer
+                  width="100%"
+                  height={70 + 38 * s.categories.length}
                 >
-                  <XAxis type="number" allowDecimals={false} />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={100}
-                    fontSize={12}
-                  />
-                  <Tooltip />
-                  <Bar
-                    dataKey="requests"
-                    fill="#047857"
-                    radius={[0, 6, 6, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+                  <BarChart
+                    layout="vertical"
+                    data={s.categories.map((c) => ({
+                      ...c,
+                      name: display(c.material),
+                    }))}
+                  >
+                    <XAxis type="number" allowDecimals={false} />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={100}
+                      fontSize={12}
+                    />
+                    <Tooltip />
+                    <Bar
+                      dataKey="requests"
+                      fill="#047857"
+                      radius={[0, 6, 6, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
               <div className="panels">
                 {s.categories.map((c) => (
                   <p key={c.material}>
@@ -539,6 +542,7 @@ export default function Recycling() {
   const [rev, refresh] = useState(0),
     [key, open] = useState(null),
     [material, choose] = useState(null),
+    [page, setPage] = useState(1),
     [filters, apply] = useState("");
   function show(id = null, category = null) {
     open(id);
@@ -583,7 +587,16 @@ export default function Recycling() {
               </div>
             </Card>
           )}
-          {admin && <Filters key={filters} filters={filters} apply={apply} />}
+          {admin && (
+            <Filters
+              key={filters}
+              filters={filters}
+              apply={(next) => {
+                setPage(1);
+                apply(next);
+              }}
+            />
+          )}
           <h2>
             {admin
               ? "Recycling requests"
@@ -591,41 +604,58 @@ export default function Recycling() {
                 ? "My assigned pickups"
                 : "My recycling history"}
           </h2>
-          <Load url={root + (filters ? "?" + filters : "")}>
-            {(rows) =>
-              rows.length ? (
-                <div className="panels">
-                  {rows.map((r) => (
-                    <Card key={r.id}>
-                      <div className="stack">
-                        <div>
-                          <Badge>{display(r.status)}</Badge>
-                          <h3>{r.title}</h3>
-                          <p>
-                            {display(r.material)} ·{" "}
-                            {r.verifiedKg
-                              ? r.verifiedKg + " kg verified"
-                              : r.estimatedKg + " kg estimated"}
-                          </p>
-                          <p>
-                            {r.ward} ·{" "}
-                            {r.scheduledAt
-                              ? time(r.scheduledAt)
-                              : "Preferred " + r.preferredDate}
-                          </p>
-                          {r.problem && <strong>Problem reported</strong>}
-                        </div>
-                        <Button onClick={() => show(r.id)}>
-                          View pickup #{r.id}
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState>No matching recycling requests.</EmptyState>
-              )
+          <Load
+            url={
+              root +
+              "?page=" +
+              page +
+              "&limit=20" +
+              (filters ? "&" + filters : "")
             }
+          >
+            {(rows) => (
+              <>
+                {rows.length ? (
+                  <div className="panels">
+                    {rows.map((r) => (
+                      <Card key={r.id}>
+                        <div className="stack">
+                          <div>
+                            <Badge>{display(r.status)}</Badge>
+                            <h3>{r.title}</h3>
+                            <p>
+                              {display(r.material)} ·{" "}
+                              {r.verifiedKg
+                                ? r.verifiedKg + " kg verified"
+                                : r.estimatedKg + " kg estimated"}
+                            </p>
+                            <p>
+                              {r.ward} ·{" "}
+                              {r.scheduledAt
+                                ? time(r.scheduledAt)
+                                : "Preferred " + r.preferredDate}
+                            </p>
+                            {r.problem && <strong>Problem reported</strong>}
+                          </div>
+                          <Button onClick={() => show(r.id)}>
+                            View pickup #{r.id}
+                          </Button>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState>No matching recycling requests.</EmptyState>
+                )}
+                {(page > 1 || rows.length === 20) && (
+                  <Pagination
+                    page={page}
+                    setPage={setPage}
+                    more={rows.length === 20}
+                  />
+                )}
+              </>
+            )}
           </Load>
         </>
       )}

@@ -19,17 +19,15 @@ export async function history(key, source, limit = 12) {
  ORDER BY recorded_at DESC,id DESC LIMIT ?`,
     [key, source, String(limit)],
   );
-  return rows
-    .reverse()
-    .map((r) => ({
-      id: r.id,
-      at: r.atTime,
-      capacity: Number(r.capacity),
-      area: r.area,
-      fill: Number(r.fill),
-      last: r.lastTime,
-      collection: Boolean(r.collected),
-    }));
+  return rows.reverse().map((r) => ({
+    id: r.id,
+    at: r.atTime,
+    capacity: Number(r.capacity),
+    area: r.area,
+    fill: Number(r.fill),
+    last: r.lastTime,
+    collection: Boolean(r.collected),
+  }));
 }
 
 export async function monitored(source, worker = null) {
@@ -42,7 +40,7 @@ export async function monitored(source, worker = null) {
  ORDER BY i.recorded_at DESC,i.id DESC LIMIT 1)
  AND (?='SIMULATED' OR (b.current_fill_level IS NOT NULL AND r.capacity_kg=b.capacity_kg AND r.area_type=b.area_type))
  WHERE b.status='ACTIVE' AND (?='MANUAL' OR (b.is_demo=1 AND r.id IS NOT NULL))
- AND (? IS NULL OR EXISTS(SELECT 1 FROM worker_profiles w WHERE w.user_id=? AND w.ward_id=b.ward_id))
+ AND (? IS NULL OR b.is_demo=0 AND EXISTS(SELECT 1 FROM worker_profiles w WHERE w.user_id=? AND w.ward_id=b.ward_id))
  ORDER BY b.id`,
     [source, source, source, worker, worker],
   );

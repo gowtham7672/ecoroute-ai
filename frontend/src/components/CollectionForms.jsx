@@ -113,6 +113,11 @@ function Pin({ point, change }) {
   }, [lat, lng, map]);
   return point ? (
     <Marker
+      title={
+        change
+          ? "Selected location. Use latitude and longitude fields to adjust."
+          : "Recorded location"
+      }
       icon={marker}
       position={point}
       draggable={!!change}

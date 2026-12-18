@@ -17,12 +17,10 @@ const observation = z.strictObject({
 });
 const send = (res, data) => res.json({ success: true, data });
 function unavailable(res) {
-  return res
-    .status(503)
-    .json({
-      success: false,
-      error: "Overflow model unavailable. Retry later.",
-    });
+  return res.status(503).json({
+    success: false,
+    error: "Overflow model unavailable. Retry later.",
+  });
 }
 forecasts.get("/model-info", admin, async (req, res) => {
   const data = await overflow();
@@ -60,10 +58,12 @@ forecasts.post(
       fail(400, "Invalid observation time");
     await transaction(async (db) => {
       const bin = await one(
-        "SELECT ward_id,status,last_collected_at FROM waste_bins WHERE id=? FOR UPDATE",
+        "SELECT ward_id,status,is_demo,last_collected_at FROM waste_bins WHERE id=? FOR UPDATE",
         [key],
         db,
       );
+      if (req.user.role === "WORKER" && bin.is_demo)
+        fail(403, "Demonstration bin");
       if (
         req.user.role === "WORKER" &&
         !(

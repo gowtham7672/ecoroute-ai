@@ -165,8 +165,13 @@ for (const [event, [role, states, next, schema]] of Object.entries(actions)) {
           await update("decision_reason=?", v.reason);
           break;
         case "assign": {
-          const date = new Date(v.scheduledAt);
-          await pickupWorker(db, v.workerId, row.wardId, date, true);
+          const date = await pickupWorker(
+            db,
+            v.workerId,
+            row.wardId,
+            new Date(v.scheduledAt),
+            true,
+          );
           await update(
             "assigned_worker_id=?,assigned_by=?,scheduled_at=?",
             v.workerId,

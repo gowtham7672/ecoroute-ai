@@ -33,23 +33,20 @@ app.use((req, res, next) => {
   next();
 });
 app.use("/api/auth", auth);
+// Public health and auth routes are above this boundary. Load the active account once.
+app.use("/api", authenticate);
 app.use("/api/admin", admin);
-app.get("/api/wards", authenticate, wards);
-app.get("/api/bins", authenticate, bins);
-app.get(
-  "/api/worker/assignment",
-  authenticate,
-  authorize("WORKER"),
-  assignment,
-);
-app.use("/api/admin/analytics", authenticate, analytics);
-app.use("/api/admin/routes", authenticate, planning);
-app.get("/api/worker/routes", authenticate, authorize("WORKER"), workerRoutes);
-app.use("/api/admin/priorities", authenticate, priorities);
-app.use("/api/admin/hotspots", authenticate, hotspots);
-app.use("/api/recycling", authenticate, recycling);
-app.use("/api/overflow", authenticate, forecasts);
-app.use("/api", authenticate, complaints, tasks, operations);
+app.get("/api/wards", wards);
+app.get("/api/bins", bins);
+app.get("/api/worker/assignment", authorize("WORKER"), assignment);
+app.use("/api/admin/analytics", analytics);
+app.use("/api/admin/routes", planning);
+app.get("/api/worker/routes", authorize("WORKER"), workerRoutes);
+app.use("/api/admin/priorities", priorities);
+app.use("/api/admin/hotspots", hotspots);
+app.use("/api/recycling", recycling);
+app.use("/api/overflow", forecasts);
+app.use("/api", complaints, tasks, operations);
 app.use((req, res) =>
   res.status(404).json({ success: false, error: "Not found" }),
 );

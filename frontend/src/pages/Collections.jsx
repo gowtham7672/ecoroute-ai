@@ -320,7 +320,9 @@ function AssignmentForm({ done }) {
       >
         {(rows) => {
           const targets = bin
-            ? rows.filter((r) => r.status === "ACTIVE" && !r.activeTask)
+            ? rows.filter(
+                (r) => !r.isDemo && r.status === "ACTIVE" && !r.activeTask,
+              )
             : rows.filter((r) => !r.linkedStatus);
           const selected = targets.find((r) => String(r.id) === key);
           return (

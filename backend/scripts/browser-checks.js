@@ -35,8 +35,36 @@ export async function browserChecks(app, env, person) {
         await page.locator('[name="' + key + '"]').fill(value);
     };
     async function widths() {
-      for (const width of [320, 768, 1366]) {
+      if (process.env.TEST_AXE === "1") {
+        await page.addScriptTag({
+          path: createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
+        });
+        const issues = await page.evaluate(async () =>
+          (
+            await window.axe.run({
+              runOnly: {
+                type: "tag",
+                values: ["wcag2a", "wcag2aa", "wcag21aa"],
+              },
+            })
+          ).violations.map((v) => [v.id, v.nodes.length, v.nodes[0].target]),
+        );
+        console.log(
+          "Accessibility",
+          new URL(page.url()).pathname,
+          JSON.stringify(issues),
+        );
+      }
+      for (const width of [320, 375, 768, 1024, 1366]) {
         await page.setViewportSize({ width, height: 860 });
+        await page.evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+        );
         assert.ok(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -65,6 +93,8 @@ export async function browserChecks(app, env, person) {
       await page.getByText("60%", { exact: true }).first().waitFor();
       await page.locator(".leaflet-interactive").first().waitFor();
       await page.locator(".recharts-line").first().waitFor();
+      if (process.env.TEST_CAPTURE)
+        await page.screenshot({ path: process.env.TEST_CAPTURE });
       await page
         .getByText("View data table", { exact: true })
         .first()
@@ -317,9 +347,8 @@ export async function browserChecks(app, env, person) {
     await page.locator('img[alt="Annotated waste detections"]').waitFor();
     await widths();
     await click("Nearby bins");
-    await page.getByRole("columnheader", { name: "Fill" }).waitFor();
-    await page.locator(".leaflet-marker-icon").first().waitFor();
-    assert.equal(await page.locator(".leaflet-marker-icon").count(), 10);
+    await page.getByText(/No active municipal bins/).waitFor();
+    assert.equal(await page.locator(".leaflet-marker-icon").count(), 0);
     await widths();
     await go("/admin/users");
     await at("/403");
@@ -365,9 +394,17 @@ export async function browserChecks(app, env, person) {
     assert.equal(await page.locator("tbody tr").count(), 3);
     await widths();
     await click("Bins");
+    const demoToggle = page.getByLabel("Show demonstration bins only");
+    await demoToggle.check();
     await page.getByRole("columnheader", { name: "Fill" }).waitFor();
     await page.locator("tbody tr").first().waitFor();
     assert.equal(await page.locator("tbody tr").count(), 10);
+    assert.equal(
+      await page.getByText("Assign Worker", { exact: true }).count(),
+      0,
+    );
+    await widths();
+    await demoToggle.uncheck();
     await click("Create bin");
     await fill({
       code: "BIN-QA",
@@ -401,6 +438,9 @@ export async function browserChecks(app, env, person) {
     await page.getByText(email).waitFor();
     await go("/admin/complaints");
     await click("View details");
+    await fill({ note: "Disposable review" });
+    await click("Save review");
+    await page.getByText("Disposable review", { exact: true }).waitFor();
     await click("Verify complaint");
     await page.locator("[name=workerId]").selectOption({ index: 1 });
     await fill({
@@ -451,6 +491,12 @@ export async function browserChecks(app, env, person) {
     await click("View details");
     await logout();
     await login(person.email, "citizen", next);
+    await go("/citizen/nearby-bins");
+    await page.getByText("BIN-QA").waitFor();
+    await page.reload();
+    await page.locator(".leaflet-marker-icon").first().waitFor();
+    assert.equal(await page.locator(".leaflet-marker-icon").count(), 1);
+    await widths();
     await go("/citizen/complaints");
     await click("View details");
     await page.getByText("RESOLVED", { exact: true }).first().waitFor();

@@ -63,6 +63,7 @@ function BinMap({ rows }) {
   );
 }
 export default function Inventory({ vehicles, map }) {
+  const [showDemo, setShowDemo] = useState(false);
   const [edit, set] = useState(null),
     [version, reload] = useState(0);
   const done = () => {
@@ -84,9 +85,32 @@ export default function Inventory({ vehicles, map }) {
   return (
     <Card>
       {manage && (
-        <Button className="action mb-5" onClick={() => set({ row: {} })}>
-          Create bin
-        </Button>
+        <div className="mb-5 space-y-3">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={showDemo}
+              onChange={(e) => setShowDemo(e.target.checked)}
+            />
+            Show demonstration bins only
+          </label>
+          {showDemo ? (
+            <p>
+              Illustrative road locations only. These sites are unverified and
+              cannot be dispatched.
+            </p>
+          ) : (
+            <p>
+              Register only confirmed municipal bins. Active bins appear on the
+              citizen map.
+            </p>
+          )}
+          {!showDemo && (
+            <Button className="action mb-5" onClick={() => set({ row: {} })}>
+              Create bin
+            </Button>
+          )}
+        </div>
       )}
       {edit && (
         <Modal
@@ -113,46 +137,58 @@ export default function Inventory({ vehicles, map }) {
         </Link>
       )}
       <Load key={version} url={vehicles ? "/admin/vehicles" : "/bins"}>
-        {(rows) => (
-          <>
-            {map && <BinMap rows={rows} />}
-            <DataTable
-              rows={rows}
-              columns={{
-                Source: demo,
-                ...columns,
-                Type: (r) => r.type,
-                Capacity: (r) => Number(r.capacity) + " kg",
-                Status: (r) => r.status,
-                ...(manage
-                  ? {
-                      Actions: (row) =>
-                        row.activeTask ? (
-                          <Badge>Collection active</Badge>
-                        ) : (
-                          <div className="flex gap-3">
-                            <button
-                              className="textlink"
-                              onClick={() => set({ row })}
-                            >
-                              Edit
-                            </button>
-                            {row.status === "ACTIVE" && (
+        {(all) => {
+          const rows = all.filter(
+            (r) => vehicles || Boolean(r.isDemo) === (manage && showDemo),
+          );
+          if (map && !rows.length)
+            return (
+              <EmptyState>
+                No active municipal bins are registered yet. You can still
+                report waste from your dashboard.
+              </EmptyState>
+            );
+          return (
+            <>
+              {map && <BinMap rows={rows} />}
+              <DataTable
+                rows={rows}
+                columns={{
+                  Source: demo,
+                  ...columns,
+                  Type: (r) => r.type,
+                  Capacity: (r) => Number(r.capacity) + " kg",
+                  Status: (r) => r.status,
+                  ...(manage
+                    ? {
+                        Actions: (row) =>
+                          row.activeTask ? (
+                            <Badge>Collection active</Badge>
+                          ) : (
+                            <div className="flex gap-3">
                               <button
                                 className="textlink"
-                                onClick={() => set({ row, assign: true })}
+                                onClick={() => set({ row })}
                               >
-                                Assign Worker
+                                Edit
                               </button>
-                            )}
-                          </div>
-                        ),
-                    }
-                  : {}),
-              }}
-            />
-          </>
-        )}
+                              {!row.isDemo && row.status === "ACTIVE" && (
+                                <button
+                                  className="textlink"
+                                  onClick={() => set({ row, assign: true })}
+                                >
+                                  Assign Worker
+                                </button>
+                              )}
+                            </div>
+                          ),
+                      }
+                    : {}),
+                }}
+              />
+            </>
+          );
+        }}
       </Load>
     </Card>
   );

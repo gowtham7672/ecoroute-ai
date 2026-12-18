@@ -30,10 +30,10 @@ import api from "../api/client";
 
 const areas = ["RESIDENTIAL", "COMMERCIAL", "MARKET", "PUBLIC", "OTHER"];
 const colors = {
-  LOW: "#047857",
-  MEDIUM: "#a16207",
-  HIGH: "#c2410c",
-  CRITICAL: "#b91c1c",
+  LOW: "#065f46",
+  MEDIUM: "#854d0e",
+  HIGH: "#9a3412",
+  CRITICAL: "#991b1b",
 };
 const date = (t) => new Date(t).toLocaleString();
 const fmt = (x) => (x == null ? "No reading" : Number(x).toFixed(1) + "%");
@@ -151,7 +151,7 @@ function History({ bin, source }) {
                     <Area
                       type="linear"
                       dataKey="fill"
-                      stroke="#047857"
+                      stroke="#065f46"
                       fill="#a7f3d0"
                       fillOpacity={0.65}
                       dot={readings.length < 10}

@@ -38,6 +38,8 @@ test(
       MAX_IMAGE_SIZE_MB: "5",
       JWT_ACCESS_SECRET: random(),
       NODE_ENV: "test",
+      PICKUP_DURATION_MINUTES: "30",
+      PICKUP_BUFFER_MINUTES: "15",
       ADMIN_NAME: "Test Admin",
       ADMIN_EMAIL: "admin@example.org",
       ADMIN_PASSWORD: "Az1" + random(),
@@ -303,6 +305,16 @@ test(
           .expect(201);
         assert.equal(response.body.data.duplicateCheck, "COMPLETED");
       }
+      const persisted = await query(
+        "SELECT detected_class label,waste_category category,confidence,bounding_box box FROM ai_detections",
+      );
+      assert.ok(persisted.some((d) => d.label === "bottle"));
+      for (const d of persisted) {
+        assert.equal(d.category, null);
+        assert.ok(+d.confidence > 0 && +d.confidence <= 1);
+        assert.ok(d.box.x2 > d.box.x1 && d.box.y2 > d.box.y1);
+      }
+      console.log("Live stored detections", persisted.length);
       const list = (await get("admin/duplicates", adminToken).expect(200)).body
         .data.items;
       assert.equal(list.length, 1);
@@ -319,14 +331,47 @@ test(
       await seed();
       await admin();
       const { browserChecks } = await import("./scripts/browser-checks.js");
-      if (overflowLive)
+      if (overflowLive) {
+        await query(
+          "INSERT INTO waste_bins(bin_code,ward_id,name,latitude,longitude,capacity_kg,waste_type,status) SELECT 'TEST-ONLY',id,'Disposable test',17,78,100,'DRY','ACTIVE' FROM wards WHERE ward_code='DEMO-1'",
+        );
         await (await import("./scripts/simulated-readings.js")).importDemo();
+      }
       return browserChecks(app, env, person);
     }
     await t.test("repeat migrations and seeds, enforce checks", async () => {
       await migrate();
       await migrate();
       await seed();
+      const original = await query(
+        "SELECT id,latitude,longitude FROM waste_bins ORDER BY id",
+      );
+      await query(
+        "UPDATE waste_bins SET latitude=17.421,longitude=78.472 WHERE bin_code='DEMO-4-1'",
+      );
+      await seed();
+      assert.deepEqual(
+        await query("SELECT id,latitude,longitude FROM waste_bins ORDER BY id"),
+        original,
+      );
+      assert.equal(Number(original[6].latitude), 17.4137664);
+      await query("UPDATE waste_bins SET is_demo=0,latitude=16 WHERE id=?", [
+        original[0].id,
+      ]);
+      await seed();
+      assert.equal(
+        Number(
+          (
+            await query("SELECT latitude FROM waste_bins WHERE id=?", [
+              original[0].id,
+            ])
+          )[0].latitude,
+        ),
+        16,
+      );
+      await query("UPDATE waste_bins SET is_demo=1 WHERE id=?", [
+        original[0].id,
+      ]);
       await seed();
       for (const [table, n] of Object.entries({
         wards: 5,
@@ -379,6 +424,17 @@ test(
       );
       const token = citizen.body.data.accessToken;
       await get("auth/me", token).expect(200);
+      await api
+        .post("/api/auth/refresh")
+        .set("Origin", "https://example.invalid")
+        .set("Cookie", cookie(citizen))
+        .expect(403);
+      const { original, photo } = await import("./src/middleware/photos.js");
+      await assert.rejects(original("../.env"));
+      await assert.rejects(
+        photo({}, { storage_path: "complaints/../../.env" }),
+        { status: 404 },
+      );
       await get("auth/me").expect(401);
       for (const options of [{ expiresIn: -1 }, { algorithm: "HS384" }])
         await get(
@@ -394,7 +450,7 @@ test(
       await get("admin/dashboard/summary", token).expect(403);
       await get("admin/vehicles", token).expect(403);
       await get("worker/assignment", token).expect(403);
-      assert.equal((await get("bins", token).expect(200)).body.data.length, 10);
+      assert.equal((await get("bins", token).expect(200)).body.data.length, 0);
       await patch("auth/profile", { role: "ADMIN" }, token).expect(400);
       await patch("auth/profile", { phone: "+919876543210" }, token).expect(
         200,

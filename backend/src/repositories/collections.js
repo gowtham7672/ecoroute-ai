@@ -1,3 +1,4 @@
+import { env } from "../config/env.js";
 import { query } from "./database.js";
 import { fail } from "../middleware/auth.js";
 import { id } from "../validators/auth.js";
@@ -175,23 +176,27 @@ export async function pickupWorker(
     "Choose an available worker in the same ward.",
   );
 
-  const minute = new Date(Math.floor(+date / 60000) * 60000);
-  const end = new Date(+minute + 60000);
-  const args = [workerId, minute, end];
+  // The locked worker serializes concurrent scheduling. MySQL stores UTC seconds.
+  // Equal-length half-open slots allow adjacent bookings at exactly the boundary.
+  const start = Math.floor(+date / 1000) * 1000;
+  const slot =
+    (env.PICKUP_DURATION_MINUTES + env.PICKUP_BUFFER_MINUTES) * 60000;
+  const args = [workerId, new Date(start - slot), new Date(start + slot)];
   const scheduled = await query(
-    "SELECT id FROM recycling_requests WHERE municipal=1 AND assigned_worker_id=? AND status IN ('ASSIGNED','IN_PROGRESS') AND scheduled_at>=? AND scheduled_at<? FOR UPDATE",
+    "SELECT id FROM recycling_requests WHERE municipal=1 AND assigned_worker_id=? AND status IN ('ASSIGNED','IN_PROGRESS') AND scheduled_at>? AND scheduled_at<? FOR UPDATE",
     args,
     db,
   );
   const other =
     recycling &&
     (await query(
-      "SELECT id FROM collection_tasks WHERE worker_id=? AND status IN ('ASSIGNED','IN_PROGRESS') AND scheduled_at>=? AND scheduled_at<? FOR UPDATE",
+      "SELECT id FROM collection_tasks WHERE worker_id=? AND status IN ('ASSIGNED','IN_PROGRESS') AND scheduled_at>? AND scheduled_at<? FOR UPDATE",
       args,
       db,
     ));
   requireState(
     !scheduled.length && !other?.length,
-    "Worker already booked for this minute.",
+    "Worker booking overlaps the pickup or its scheduling buffer.",
   );
+  return new Date(start);
 }

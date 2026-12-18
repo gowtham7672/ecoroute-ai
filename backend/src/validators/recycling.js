@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pagination } from "./auth.js";
 import { kg, location, text } from "./collections.js";
 export const material = z.enum([
   "PLASTIC",
@@ -31,7 +32,7 @@ export const listing = z.strictObject({
     .date()
     .refine((d) => d >= new Date().toISOString().slice(0, 10)),
 });
-export const filters = z.strictObject({
+export const filters = pagination.partial().extend({
   material: material.optional(),
   wardId: location.wardId.optional(),
   status: status.optional(),
