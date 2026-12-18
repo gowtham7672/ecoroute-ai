@@ -16,6 +16,7 @@ import {
   ChartColumn,
   ScanLine,
   CopyCheck,
+  Gauge,
   Flame,
   Plus,
   HardHat,
@@ -33,6 +34,7 @@ const Insights = lazy(() =>
     default: m.Insights,
   })),
 );
+const Overflow = lazy(() => import("./pages/Overflow"));
 const Duplicates = lazy(() => import("./pages/Duplicates"));
 const Collections = lazy(() => import("./pages/Collections"));
 const Report = lazy(() =>
@@ -50,12 +52,14 @@ const roles = {
     recycling,
   },
   WORKER: {
+    readings: ["Bin readings", Gauge, <Overflow worker />],
     tasks: ["Tasks", ClipboardList, <Collections task />],
     routes,
     evidence: ["Evidence", Camera, <Collections task mode="evidence" />],
     history: ["History", History, <Collections task mode="history" />],
   },
   ADMIN: {
+    overflow: ["Bin overflow prediction", Gauge, <Overflow />],
     tasks: ["Tasks", ClipboardList, <Collections task />],
     users: ["Users", Users, <Directory />],
     workers: ["Workers", HardHat, <Directory workers />],

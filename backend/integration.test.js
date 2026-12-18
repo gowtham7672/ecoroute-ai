@@ -12,8 +12,12 @@ import "dotenv/config";
 
 test(
   process.env.TEST_BROWSER === "1"
-    ? "Phase 4–6 browser workflows"
-    : "Isolated MySQL workflows",
+    ? process.env.TEST_OVERFLOW === "1"
+      ? "Phase 7 browser workflows"
+      : "Phase 4–6 browser workflows"
+    : process.env.TEST_OVERFLOW === "1"
+      ? "Phase 7 live predictions"
+      : "Isolated MySQL workflows",
   { skip: process.env.TEST_MYSQL !== "1" },
   async (t) => {
     const random = () => randomBytes(32).toString("hex");
@@ -31,7 +35,8 @@ test(
       ADMIN_PASSWORD: "Az1" + random(),
     });
     const live = process.env.TEST_DUPLICATE_FLOW === "1";
-    if (!live) {
+    const overflowLive = process.env.TEST_OVERFLOW === "1";
+    if (!live && !overflowLive) {
       t.vision = await visionFixture(t);
       t.vision.enabled = process.env.TEST_BROWSER === "1";
       t.vision.hashEnabled = process.env.TEST_BROWSER === "1";
@@ -88,6 +93,100 @@ test(
       password: "Az1" + random(),
     };
     let citizen, manager, worker;
+    if (overflowLive && process.env.TEST_BROWSER !== "1") {
+      await migrate();
+      await seed();
+      await admin();
+      const { importDemo } = await import("./scripts/simulated-readings.js");
+      await importDemo();
+      await importDemo();
+      assert.equal(
+        (await query("SELECT COUNT(*) n FROM bin_readings"))[0].n,
+        3600,
+      );
+      const token = (
+        await login({
+          email: process.env.ADMIN_EMAIL,
+          password: process.env.ADMIN_PASSWORD,
+        })
+      ).body.data.accessToken;
+      const rows = (await get("overflow?source=SIMULATED", token).expect(200))
+        .body.data;
+      assert.equal(rows.length, 10);
+      const first = rows[0].id;
+      const batch = (
+        await send("overflow/batch", { source: "SIMULATED" }, token).expect(200)
+      ).body.data;
+      assert.equal(batch.length, 10);
+      assert.equal(
+        (
+          await query(
+            "SELECT COUNT(*) n FROM bin_predictions WHERE data_source='SIMULATED' AND training_source='SIMULATED'",
+          )
+        )[0].n,
+        20,
+      );
+      const latest = (await get("overflow?source=SIMULATED", token).expect(200))
+        .body.data;
+      assert.deepEqual(
+        latest[0].predictions.map((p) => Number(p.fill)),
+        batch[0].predictions.map((p) => p.fill),
+      );
+      const urgent = (
+        await get("overflow?source=SIMULATED&urgent=true", token).expect(200)
+      ).body.data;
+      assert.equal(
+        urgent.length,
+        latest.filter((b) => ["HIGH", "CRITICAL"].includes(b.risk)).length,
+      );
+      const path = "overflow/" + first;
+      assert.equal(
+        (await send(path + "/forecast", {}, token).expect(200)).body.data[0]
+          .status,
+        "INSUFFICIENT_HISTORY",
+      );
+      for (const hours of [12, 6, 0]) {
+        await send(
+          path + "/readings",
+          {
+            area: "MARKET",
+            fill: 60 - hours,
+            recordedAt: new Date(
+              Date.now() - hours * 3600000 - 2000,
+            ).toISOString(),
+          },
+          token,
+        ).expect(201);
+      }
+      const manual = (await send(path + "/forecast", {}, token).expect(200))
+        .body.data[0];
+      assert.equal(manual.source, "MANUAL");
+      assert.equal(manual.predictions.length, 2);
+      assert.equal(
+        (await get(path + "/history", token).expect(200)).body.data.readings
+          .length,
+        3,
+      );
+      assert.equal(
+        (await get(path + "/history?source=SIMULATED", token).expect(200)).body
+          .data.readings.length,
+        360,
+      );
+      await send(
+        path + "/readings",
+        { area: "MARKET", fill: 70 },
+        token,
+      ).expect(201);
+      assert.equal(
+        (await get("overflow", token)).body.data[0].predictions.length,
+        0,
+      );
+      assert.equal(
+        (await query("SELECT COUNT(*) n FROM bin_predictions"))[0].n,
+        22,
+      );
+      return;
+    }
     if (live) {
       await migrate();
       await seed();
@@ -139,6 +238,8 @@ test(
       await seed();
       await admin();
       const { browserChecks } = await import("./scripts/browser-checks.js");
+      if (overflowLive)
+        await (await import("./scripts/simulated-readings.js")).importDemo();
       return browserChecks(app, env, person);
     }
     await t.test("repeat migrations and seeds, enforce checks", async () => {
@@ -152,7 +253,7 @@ test(
         vehicles: 3,
         bin_readings: 0,
         bin_predictions: 0,
-        schema_migrations: 4,
+        schema_migrations: 5,
       }))
         assert.equal((await query("SELECT COUNT(*) n FROM " + table))[0].n, n);
       for (const sql of [

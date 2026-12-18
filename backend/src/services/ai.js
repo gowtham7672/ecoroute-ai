@@ -101,3 +101,86 @@ export async function imageHash(bytes) {
     .regex(/^[0-9a-f]{16}$/)
     .parse(data?.hash);
 }
+
+const metric = z.object({
+  samples: z.number().int().positive(),
+  mae: z.number().nonnegative(),
+  rmse: z.number().nonnegative(),
+  r2: z.number().max(1),
+});
+const version = z.string().regex(/^[\w.-]{1,120}$/);
+const simulated = z.literal("SIMULATED");
+const infoSchema = z.object({
+  version,
+  trainingSource: simulated,
+  thresholds: z.tuple([z.number(), z.number(), z.number()]),
+  metrics: z.object({ 24: metric, 48: metric }),
+});
+const forecastSchema = z.object({
+  version,
+  trainingSource: simulated,
+  generatedAt: z.iso.datetime({ offset: true }),
+  results: z
+    .array(
+      z.object({
+        binId: z.number().int().positive(),
+        source: z.enum(["SIMULATED", "MANUAL"]),
+        status: z.enum(["INSUFFICIENT_HISTORY", "OK"]),
+        predictions: z
+          .array(
+            z.object({
+              horizon: z.union([z.literal(24), z.literal(48)]),
+              fill: z.number().min(0).max(100),
+              risk: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]),
+              target: z.iso.datetime({ offset: true }),
+            }),
+          )
+          .max(2),
+      }),
+    )
+    .max(100),
+});
+
+export async function overflow(bins) {
+  try {
+    if (!env.AI_SERVICE_TOKEN) throw Error();
+    const url = "/api/v1/predictions/";
+    const options = {
+      headers: { Authorization: "Bearer " + env.AI_SERVICE_TOKEN },
+      maxContentLength: 131072,
+    };
+    if (!bins)
+      return infoSchema.parse(
+        (await client.get(url + "model-info", options)).data,
+      );
+    const single = bins.length === 1;
+    const { data } = await client.post(
+      url + (single ? "overflow" : "overflow/batch"),
+      single ? bins[0] : { bins },
+      options,
+    );
+    const parsed = forecastSchema.parse(data);
+    if (parsed.results.length !== bins.length) throw Error();
+    for (const [i, r] of parsed.results.entries()) {
+      const b = bins[i],
+        last = b.history.at(-1);
+      if (
+        r.binId !== b.binId ||
+        r.source !== b.source ||
+        r.predictions.length !== (r.status === "OK" ? 2 : 0)
+      )
+        throw Error();
+      for (const [j, p] of r.predictions.entries()) {
+        if (
+          p.horizon !== 24 * (j + 1) ||
+          p.fill < last.fill ||
+          Date.parse(p.target) !== last.at.getTime() + 3600000 * p.horizon
+        )
+          throw Error();
+      }
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}

@@ -19,3 +19,5 @@ Success returns HTTP 200 with success and data fields. Dependency failures retur
 FastAPI owns [model loading and inference](AI-VISION.md). Its current health check confirms HTTP availability only. The root returns metadata and /docs provides Swagger UI. MySQL stores the Phase 2 [schema](DATABASE.md). Express controls identity, role checks, refresh rotation and auditing. React stores only the current access token and profile in memory. The browser manages the HttpOnly refresh cookie.
 
 [Phase 6 duplicate review](DUPLICATES.md) uses authenticated image hashing in FastAPI. Express owns the time and location checks, candidate matching, review transactions and linked collection tracking.
+
+[Bin overflow prediction](OVERFLOW.md) uses an offline training CLI, a process-local Joblib model in FastAPI, and the existing authenticated Express client. Express alone owns reading snapshots, MySQL persistence, ward checks and reviewable audit events. The React UI keeps manual and simulated histories separate.

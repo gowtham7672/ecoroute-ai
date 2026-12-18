@@ -1,3 +1,4 @@
+import { forecasts } from "./controllers/overflow.js";
 import { complaints } from "./controllers/complaints.js";
 import { tasks } from "./controllers/tasks.js";
 import { operations } from "./controllers/operations.js";
@@ -36,6 +37,7 @@ app.get(
   authorize("WORKER"),
   assignment,
 );
+app.use("/api/overflow", authenticate, forecasts);
 app.use("/api", authenticate, complaints, tasks, operations);
 app.use((req, res) =>
   res.status(404).json({ success: false, error: "Not found" }),

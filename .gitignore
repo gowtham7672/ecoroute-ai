@@ -38,3 +38,6 @@ ai-service/*.webp
 ai-service/tmp/
 ai-service/outputs/
 *.pt.part
+# Phase 7 generated simulation and local model
+ai-service/datasets/overflow*.json
+ai-service/models/overflow*.joblib*

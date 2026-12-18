@@ -1,3 +1,4 @@
+import { snapshot } from "../repositories/readings.js";
 import { Router } from "express";
 import { authorize, fail } from "../middleware/auth.js";
 import { query, transaction } from "../repositories/database.js";
@@ -63,6 +64,7 @@ async function save(req, res) {
       db,
     );
     const binId = key ?? result.insertId;
+    if (data.fill != null) await snapshot(db, binId, req.user.id);
     await audit(
       db,
       req.user.id,

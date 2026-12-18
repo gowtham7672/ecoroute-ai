@@ -2,9 +2,25 @@
 
 AI-powered smart waste management and municipal intelligence platform
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. No hardware is required.
+Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. Phase 7 adds bin fill forecasting. No hardware is required.
 
 [Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
+
+## Phase 7 bin overflow prediction
+
+See [forecast setup, API, measured metrics and tests](docs/OVERFLOW.md). The model is trained and evaluated on simulated data only. Forecasts assume no collection for 24 or 48 hours after the latest observation.
+
+On an existing Phase 6 installation, activate the AI environment and run these commands from the root after backing up MySQL.
+
+```bash
+python -m pip install -r ai-service/requirements.txt
+npm run db:migrate --prefix backend
+(cd ai-service && python -m app.services.prediction.dataset)
+(cd ai-service && python -m app.services.prediction.train)
+(cd backend && node scripts/simulated-readings.js)
+```
+
+The last command is optional and requires the seeded demo bins. Restart the three services as below. Use /admin/overflow for forecasts and /worker/readings for observation entry. Manual observations stay separate from the simulated scenario.
 
 ## Phase 6 duplicate complaints
 
@@ -35,7 +51,7 @@ Follow [AI vision setup](docs/AI-VISION.md) for migration 003, CPU dependencies,
 
 - frontend uses React 19 with JavaScript, Vite 7, Tailwind CSS 4 via its Vite plugin, React Router, Axios, Lucide, Inter, React Hot Toast, Recharts and React Leaflet.
 - backend uses Node.js ES modules, Express 5, mysql2, Zod, Axios, dotenv, CORS, Helmet, Morgan and nodemon.
-- ai-service uses FastAPI, Uvicorn, Pydantic, pydantic-settings, python-dotenv, HTTPX and pytest.
+- ai-service uses FastAPI, Uvicorn, Pydantic, pydantic-settings, python-dotenv, HTTPX, pytest, scikit-learn, NumPy, Pandas and Joblib.
 - React calls Express. Only Express contacts MySQL and FastAPI.
 
 ## Local setup
@@ -151,8 +167,8 @@ App.jsx generates routes and sidebar links from the same role configuration. Eac
 | Prefix | Additional working paths | Planned screens |
 | --- | --- | --- |
 | /citizen | nearby-bins, report-waste, complaints, complaints/:id | recycling |
-| /worker | tasks, tasks/:id, evidence, history | routes |
-| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates | routes, hotspots, recycling, analytics, settings |
+| /worker | tasks, tasks/:id, evidence, history, readings | routes |
+| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates, overflow | routes, hotspots, recycling, analytics, settings |
 
 Read-only Express routes use the existing Bearer middleware.
 

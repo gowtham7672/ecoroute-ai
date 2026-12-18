@@ -409,4 +409,50 @@ export async function checks({
       );
     },
   );
+
+  await t.test(
+    "overflow permissions, collection snapshots and AI outage",
+    async () => {
+      const path = "overflow/" + binId;
+      await get("overflow").expect(401);
+      await get("overflow", c).expect(403);
+      await get("overflow?source=SIMULATED", w).expect(403);
+      await send("overflow/batch", {}, w).expect(403);
+      await send(path + "/readings", { fill: 101, area: "OTHER" }, a).expect(
+        400,
+      );
+      await send(
+        path + "/readings",
+        { fill: 10, area: "OTHER", source: "SIMULATED" },
+        a,
+      ).expect(400);
+      const bins = (await get("overflow", w).expect(200)).body.data;
+      assert.ok(bins.some((r) => r.id === binId));
+      const [other] = await query(
+        "SELECT id FROM waste_bins WHERE ward_id<>? LIMIT 1",
+        [wardId],
+      );
+      await send(
+        "overflow/" + other.id + "/readings",
+        { fill: 12, area: "OTHER" },
+        w,
+      ).expect(403);
+      await send(path + "/readings", { fill: 12, area: "PUBLIC" }, w).expect(
+        201,
+      );
+      const history = (await get(path + "/history", a).expect(200)).body.data
+        .readings;
+      assert.ok(
+        history.some((r) => r.collection && r.fill === 0 && r.last === r.at),
+      );
+      assert.equal(history.at(-1).fill, 12);
+      await send(path + "/forecast", {}, a).expect(503);
+      await get("overflow/model-info", a).expect(503);
+      await get("bins", c).expect(200);
+      assert.equal(
+        (await query("SELECT count(*) n FROM bin_predictions"))[0].n,
+        0,
+      );
+    },
+  );
 }

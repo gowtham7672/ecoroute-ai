@@ -58,6 +58,54 @@ export async function browserChecks(app, env, person) {
       await click("Confirm");
       await at("/login");
     }
+    if (process.env.TEST_OVERFLOW === "1") {
+      await go("/login");
+      await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);
+      await go("/admin/overflow");
+      await page.getByText(/MAE/).first().waitFor();
+      await fill({ fill: "25" });
+      await click("Save reading");
+      await page.getByText("Manual reading saved.").waitFor();
+      await page.getByText("Current fill · 25.0%").waitFor();
+      await widths();
+      await page.getByRole("button", { name: "Simulated scenario" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByText("Forecast all bins (10)").waitFor();
+      await click("Forecast all bins (10)");
+      await page.getByText(/10 of 10 bins forecast/).waitFor();
+      await page.locator(".recharts-area").first().waitFor();
+      await page
+        .locator(".leaflet-interactive")
+        .nth(9)
+        .waitFor({ state: "attached" });
+      await widths();
+      await page.getByLabel("Filter by area").selectOption("MARKET");
+      assert.equal(await page.locator("tbody tr").count(), 2);
+      await click("Forecast selected bin");
+      await page.getByText(/1 of 1 bins forecast/).waitFor();
+      await go("/admin/workers");
+      await click("Create worker");
+      await fill({
+        ...person,
+        employeeCode: "OVERFLOW-TEST",
+        confirm: person.password,
+      });
+      await page.locator("select").selectOption({ index: 1 });
+      await page
+        .locator("dialog")
+        .getByRole("button", { name: "Create worker" })
+        .click();
+      await page.getByText(person.email.toLowerCase()).waitFor();
+      await logout();
+      await login(person.email, "worker");
+      await go("/worker/readings");
+      await fill({ fill: "31" });
+      await click("Save reading");
+      await page.getByText("Current fill · 31.0%").waitFor();
+      await widths();
+      assert.deepEqual(errors, []);
+      return;
+    }
     await go("/");
     await page.locator("h1").waitFor();
     await widths();

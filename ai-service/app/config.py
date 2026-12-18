@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     ai_confidence_threshold: float = Field(.35, gt=0, le=1)
     ai_image_size: int = Field(896, ge=160, le=1024, multiple_of=32)
     ai_service_token: str = ""
+    overflow_medium: float = Field(60, gt=0, lt=100)
+    overflow_high: float = Field(80, gt=0, lt=100)
+    overflow_critical: float = Field(95, gt=0, le=100)
 
 
 settings = Settings()

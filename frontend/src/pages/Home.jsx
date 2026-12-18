@@ -25,7 +25,7 @@ const features = [
   [
     ScanLine,
     "Waste recognition",
-    "Detect objects and classify waste in photos using YOLO.",
+    "YOLO detects bottles and cups in photos. Material classification is still planned.",
   ],
   [
     MapPinned,
@@ -40,7 +40,7 @@ const features = [
   [
     ChartSpline,
     "Overflow prediction",
-    "Estimate when virtual bins may overflow using simulated history.",
+    "Forecast fill 24 and 48 hours ahead with a model trained on simulated data.",
   ],
   [
     Flame,
@@ -178,11 +178,10 @@ export default function Home() {
         </section>
         <section id="features" className="wrap py-16">
           <small>Platform roadmap</small>
-          <h2>Planned capabilities</h2>
+          <h2>Current and planned capabilities</h2>
           <p className="mb-8">
-            These nine features are planned for future releases. Accounts, role
-            dashboards, reporting, task management and the bin map are available
-            today.
+            Photo detection, dumping review, duplicate checks and bin forecasts
+            are available today. The remaining five capabilities are planned.
           </p>
           <Cards items={features} />
         </section>
@@ -226,7 +225,7 @@ export default function Home() {
       <footer className="bg-white border-t border-line">
         <div className="wrap flex items-center gap-6 justify-between flex-wrap py-8">
           <Brand />
-          <p>Phase 4 · Municipal services</p>
+          <p>Phase 7 · Municipal services</p>
           <a href="#overview">Back to top ↑</a>
         </div>
       </footer>

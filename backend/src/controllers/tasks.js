@@ -1,3 +1,4 @@
+import { snapshot } from "../repositories/readings.js";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -194,12 +195,14 @@ for (const complete of [false, true]) {
             [next, v.collectedWasteKg, v.notes ?? null, row.id],
             db,
           );
-          if (row.bin_id)
+          if (row.bin_id) {
             await query(
               "UPDATE waste_bins SET last_collected_at=UTC_TIMESTAMP(),current_fill_level=0,fill_source='COLLECTION' WHERE id=?",
               [row.bin_id],
               db,
             );
+            await snapshot(db, row.bin_id, actor, true);
+          }
         } else
           await query(
             "UPDATE collection_tasks SET status=?,started_at=UTC_TIMESTAMP() WHERE id=?",
