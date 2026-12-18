@@ -1,7 +1,7 @@
-from secrets import compare_digest
+from app.security import service_auth
 from threading import Semaphore
 from time import perf_counter
-from fastapi import APIRouter, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Form, Depends, HTTPException, UploadFile
 from app.config import settings
 from app.services.vision import detector, dumping_analyzer, model_loader, preprocessing, waste_classifier
 
@@ -29,14 +29,11 @@ def info():
                 limitations="Bottles and cups only. Cannot identify material, waste status or illegality.")
 
 
-@router.post("/detect")
-@router.post("/analyze-dumping")
-def analyze(image: UploadFile, authorization: str = Header(""),
+@router.post("/detect", dependencies=[Depends(service_auth)])
+@router.post("/analyze-dumping", dependencies=[Depends(service_auth)])
+def analyze(image: UploadFile,
             location_type: str = Form("", max_length=120),
             complaint_description: str = Form("", max_length=5000)):
-    token = settings.ai_service_token
-    if not token or not compare_digest(authorization.encode(), ("Bearer " + token).encode()):
-        raise HTTPException(401, "Unauthorized")
     if not slot.acquire(timeout=5):
         raise HTTPException(503, "Detector busy")
     try:

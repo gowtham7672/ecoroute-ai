@@ -315,4 +315,98 @@ export async function checks({
       await assign({ binId }).expect(201);
     },
   );
+
+  await t.test(
+    "duplicate failure, retry, pairs, access and review",
+    async () => {
+      const base = "admin/duplicates";
+      await api.get("/api/" + base).expect(401);
+      await get(base, c).expect(403);
+      await get(base + "?status=INVALID", a).expect(400);
+      const first = (await report({ latitude: 12 }).expect(201)).body.data;
+      assert.equal(first.duplicateCheck, "FAILED");
+      await send(base + "/retry/" + first.id, {}, a).expect(424);
+      t.vision.hashEnabled = true;
+      await send(base + "/retry/" + first.id, {}, a).expect(200);
+      t.vision.hashes = ["ffffffffffffffff", "0123456789abcdef"];
+      const second = (
+        await report({ latitude: 12.0004 })
+          .attach("images", png, "extra.png")
+          .expect(201)
+      ).body.data;
+      assert.equal(second.duplicateStatus, "PENDING");
+      await send(base + "/retry/" + second.id, {}, a).expect(200);
+      const list = async (status) =>
+        (await get(base + "?status=" + status, a).expect(200)).body.data.items;
+      const pending = await list("PENDING");
+      assert.equal(pending.length, 1);
+      const pair = pending[0];
+      assert.equal(pair.hashDistance, 0);
+      assert.ok(pair.metres > 44 && pair.metres < 45);
+      const [matched] = await query(
+        "SELECT id FROM complaint_images WHERE complaint_id=? AND perceptual_hash=?",
+        [second.id, "0123456789abcdef"],
+      );
+      assert.equal(pair.secondImage, matched.id);
+      const path = base + "/" + pair.id;
+      await get(path, a).expect(200);
+      await patch(path + "/confirm", {}, c).expect(403);
+      await patch(path + "/confirm", { invalid: true }, a).expect(400);
+      await patch("admin/complaints/" + second.id + "/verify", {}, a).expect(
+        200,
+      );
+      await patch(path + "/confirm", {}, a).expect(200);
+      await patch(path + "/dismiss", {}, a).expect(409);
+      await assign({ complaintId: second.id }).expect(409);
+      const tracked = (await get("complaints/" + second.id, c).expect(200)).body
+        .data;
+      assert.equal(tracked.linkedStatus, "OPEN");
+      assert.equal(tracked.history.length, 2);
+      assert.equal((await list("CONFIRMED")).length, 1);
+      await report({ latitude: 12.1 }).expect(201);
+      await report({ latitude: 12.0002 }).expect(201);
+      const more = await list("PENDING");
+      assert.equal(more.length, 1);
+      await patch(base + "/" + more[0].id + "/dismiss", {}, a).expect(200);
+      await send(base + "/retry/" + first.id, {}, a).expect(200);
+      assert.equal((await list("DISMISSED")).length, 1);
+      assert.equal((await list("PENDING")).length, 0);
+      await patch("admin/complaints/" + first.id + "/verify", {}, a).expect(
+        200,
+      );
+      const primaryTask = (await assign({ complaintId: first.id }).expect(201))
+        .body.data.id;
+      const route = "worker/tasks/" + primaryTask;
+      await patch(route + "/start", {}, w).expect(200);
+      for (const stage of ["BEFORE", "AFTER"])
+        await api
+          .post("/api/" + route + "/evidence")
+          .auth(w, { type: "bearer" })
+          .field("evidenceType", stage)
+          .attach("image", png, "test.png")
+          .expect(201);
+      await patch(route + "/complete", { collectedWasteKg: 1 }, w).expect(200);
+      const linked = (await get("complaints/" + second.id, c).expect(200)).body
+        .data;
+      assert.equal(linked.status, "RESOLVED");
+      assert.equal(linked.taskId, null);
+      assert.deepEqual(
+        linked.history.slice(-3).map((h) => h.status),
+        ["ASSIGNED", "IN_PROGRESS", "RESOLVED"],
+      );
+      await query(
+        "UPDATE complaints SET created_at=UTC_TIMESTAMP()-INTERVAL 25 HOUR WHERE latitude BETWEEN 12 AND 12.001",
+      );
+      await report({ latitude: 12 }).expect(201);
+      assert.equal((await list("PENDING")).length, 0);
+      assert.equal(
+        (
+          await query(
+            "SELECT id FROM audit_logs WHERE action IN ('DUPLICATE_CONFIRMED','DUPLICATE_DISMISSED')",
+          )
+        ).length,
+        2,
+      );
+    },
+  );
 }

@@ -1,3 +1,5 @@
+import { duplicates } from "./duplicates.js";
+import { checkDuplicates } from "../services/duplicates.js";
 import { vision, processImage } from "./vision.js";
 import { Router } from "express";
 import { z } from "zod";
@@ -18,12 +20,21 @@ import { id } from "../validators/auth.js";
 import { report, priority, text } from "../validators/collections.js";
 
 export const complaints = Router();
+complaints.use("/admin/duplicates", duplicates);
 complaints.use(vision);
 const citizen = authorize("CITIZEN"),
   admin = authorize("ADMIN");
 const send = (res, data) => res.json({ success: true, data });
 async function details(req, res) {
   const row = await records(req, false, true);
+  const summary = await one(
+    `SELECT c.duplicate_check duplicateCheck,
+  (SELECT verification_status FROM duplicate_matches WHERE complaint_id=c.id OR matched_complaint_id=c.id
+  ORDER BY FIELD(verification_status,'CONFIRMED','PENDING','DISMISSED'),id DESC LIMIT 1) duplicateStatus
+  FROM complaints c WHERE c.id=?`,
+    [row.id],
+  );
+  Object.assign(row, summary);
   row.images = await query(
     "SELECT id,ai_status aiStatus,width,height,size_bytes sizeBytes FROM complaint_images WHERE complaint_id=? ORDER BY id",
     [row.id],
@@ -81,6 +92,9 @@ complaints.post(
       return insertId;
     });
     req.params.id = key;
+    await checkDuplicates(key, req.user.id).catch(() =>
+      console.warn("Duplicate check incomplete"),
+    );
     for (const image of await query(
       "SELECT id FROM complaint_images WHERE complaint_id=?",
       [key],
@@ -120,14 +134,29 @@ for (const action of ["verify", "reject", "priority"]) {
       const key = id.parse(req.params.id),
         actor = req.user.id;
       await transaction(async (db) => {
-        const { status } = await one(
-          "SELECT status FROM complaints WHERE id=? FOR UPDATE",
+        const { status, duplicate_of_id } = await one(
+          "SELECT status,duplicate_of_id FROM complaints WHERE id=? FOR UPDATE",
           [key],
           db,
         );
         requireState(
           status === "OPEN" || (action === "priority" && status === "VERIFIED"),
         );
+        requireState(
+          !duplicate_of_id,
+          "This report is linked to another collection.",
+        );
+        if (action === "reject")
+          requireState(
+            !(
+              await query(
+                "SELECT id FROM complaints WHERE duplicate_of_id=? LIMIT 1",
+                [key],
+                db,
+              )
+            ).length,
+            "This complaint is the primary report for a confirmed match.",
+          );
         if (action === "priority") {
           const v = z.strictObject({ priority }).parse(req.body);
           await query(

@@ -85,3 +85,7 @@ Run `npm run db:migrate --prefix backend` on the existing schema. Migration `002
 ## Phase 5
 
 See [migration 003 and review workflow](AI-VISION.md#express-and-storage).
+
+## Phase 6
+
+Migration 004 reuses complaint_images.perceptual_hash, the ordered pair check and unique key on duplicate_matches, and the complaint search indexes. It adds the two evidence image references, exact elapsed seconds alongside whole minutes, review metadata and queue constraints. complaints.duplicate_of_id points to the primary report. duplicate_check tracks NOT_RUN, FAILED and COMPLETED independently of Phase 5. No photos are deleted. See [duplicate review](DUPLICATES.md) for the upgrade checks and retry procedure.

@@ -7,6 +7,18 @@ export async function visionFixture(t) {
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks);
     if (
+      req.url === "/api/v1/duplicates/hash" &&
+      server.hashEnabled &&
+      req.headers.authorization === "Bearer " + token &&
+      body.includes("WEBP")
+    ) {
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({ hash: server.hashes?.shift() ?? "0123456789abcdef" }),
+      );
+      return;
+    }
+    if (
       !server.enabled ||
       req.url !== "/api/v1/vision/analyze-dumping" ||
       req.headers.authorization !== "Bearer " + token ||

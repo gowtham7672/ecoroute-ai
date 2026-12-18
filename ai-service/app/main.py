@@ -3,12 +3,14 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.routers.health import router
+from app.routers.duplicates import router as duplicates
 from app.routers.vision import router as vision
 
 app = FastAPI(title=settings.service_name, version="0.1.0",
               description="Municipal intelligence service. Waste photo analysis.")
 app.include_router(router)
 app.include_router(vision)
+app.include_router(duplicates)
 
 
 @app.exception_handler(Exception)

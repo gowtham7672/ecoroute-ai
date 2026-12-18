@@ -13,7 +13,10 @@ export async function checkAI() {
 }
 
 import { z } from "zod";
-const classes = new Map([[39, "bottle"], [41, "cup"]]);
+const classes = new Map([
+  [39, "bottle"],
+  [41, "cup"],
+]);
 const labels = [...classes.values()];
 const unit = z.number().min(0).max(1),
   coordinate = z.number().nonnegative();
@@ -81,4 +84,20 @@ export async function analyze(bytes, row) {
       throw Error();
   }
   return result;
+}
+
+export async function imageHash(bytes) {
+  if (!env.AI_SERVICE_TOKEN || !bytes.length || bytes.length > 5242880)
+    throw Error("Hash unavailable");
+  const body = new FormData();
+  body.append("image", new Blob([bytes], { type: "image/webp" }), "photo.webp");
+  const { data } = await client.post("/api/v1/duplicates/hash", body, {
+    headers: { Authorization: "Bearer " + env.AI_SERVICE_TOKEN },
+    timeout: Math.min(env.AI_SERVICE_TIMEOUT_MS, 8000),
+    maxContentLength: 1024,
+  });
+  return z
+    .string()
+    .regex(/^[0-9a-f]{16}$/)
+    .parse(data?.hash);
 }

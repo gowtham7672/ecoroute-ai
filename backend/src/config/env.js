@@ -36,6 +36,14 @@ const result = z
     DB_PASSWORD: z.string(),
     DB_NAME: required,
     AI_SERVICE_URL: url,
+    DUPLICATE_HASH_DISTANCE: z.coerce.number().int().min(0).max(64).default(8),
+    DUPLICATE_RADIUS_M: z.coerce.number().positive().max(20000000).default(100),
+    DUPLICATE_WINDOW_HOURS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(8760)
+      .default(24),
     AI_SERVICE_TOKEN: z.string().default(""),
     AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().max(2147483647),
   })

@@ -1,6 +1,6 @@
 # Three-day development plan
 
-Phases 1 through 5 are implemented. Later phases are proposed milestones.
+Phases 1 through 6 are implemented. Later phases are proposed milestones.
 
 ## Day 1 — Foundation and reporting
 
@@ -12,7 +12,7 @@ Phases 1 through 5 are implemented. Later phases are proposed milestones.
 ## Day 2 — Intelligence and review
 
 5. Implemented [YOLO waste detection, classification and suspected dumping review](AI-VISION.md). Labeled evaluation remains open.
-6. Detect duplicate complaints using image similarity, distance and time.
+6. Implemented [duplicate complaint detection and administrator review](DUPLICATES.md) using image similarity, distance and time.
 7. Predict virtual bin overflow using Scikit-learn and clearly labeled simulated historical data.
 8. Analyze and predict hotspots. Add explainable complaint priority scoring with visible contributing factors.
 

@@ -12,7 +12,7 @@ import "dotenv/config";
 
 test(
   process.env.TEST_BROWSER === "1"
-    ? "Phase 4 and 5 browser workflows"
+    ? "Phase 4–6 browser workflows"
     : "Isolated MySQL workflows",
   { skip: process.env.TEST_MYSQL !== "1" },
   async (t) => {
@@ -30,8 +30,12 @@ test(
       ADMIN_EMAIL: "admin@example.org",
       ADMIN_PASSWORD: "Az1" + random(),
     });
-    t.vision = await visionFixture(t);
-    t.vision.enabled = process.env.TEST_BROWSER === "1";
+    const live = process.env.TEST_DUPLICATE_FLOW === "1";
+    if (!live) {
+      t.vision = await visionFixture(t);
+      t.vision.enabled = process.env.TEST_BROWSER === "1";
+      t.vision.hashEnabled = process.env.TEST_BROWSER === "1";
+    }
     const { env } = await import("./src/config/env.js");
     const root = await mysql.createConnection({
       host: env.DB_HOST,
@@ -84,6 +88,52 @@ test(
       password: "Az1" + random(),
     };
     let citizen, manager, worker;
+    if (live) {
+      await migrate();
+      await seed();
+      await admin();
+      await send("auth/register", person).expect(201);
+      const citizenToken = (await login(person)).body.data.accessToken;
+      const adminToken = (
+        await login({
+          email: process.env.ADMIN_EMAIL,
+          password: process.env.ADMIN_PASSWORD,
+        })
+      ).body.data.accessToken;
+      const [ward] = await query("SELECT id FROM wards LIMIT 1");
+      const sharp = (await import("sharp")).default;
+      const image = sharp("../ai-service/garbage.png");
+      for (const [latitude, photo] of [
+        [17, await image.clone().png().toBuffer()],
+        [17.0004, await image.clone().resize(480).png().toBuffer()],
+      ]) {
+        const response = await api
+          .post("/api/complaints")
+          .auth(citizenToken, { type: "bearer" })
+          .field({
+            title: "Synthetic integration report",
+            description: "Local test",
+            address: "Test address",
+            latitude,
+            longitude: 78,
+            wardId: ward.id,
+            locationType: "STREET",
+          })
+          .attach("images", photo, "test.png")
+          .expect(201);
+        assert.equal(response.body.data.duplicateCheck, "COMPLETED");
+      }
+      const list = (await get("admin/duplicates", adminToken).expect(200)).body
+        .data.items;
+      assert.equal(list.length, 1);
+      assert.ok(list[0].hashDistance <= 8);
+      await patch(
+        "admin/duplicates/" + list[0].id + "/confirm",
+        {},
+        adminToken,
+      ).expect(200);
+      return;
+    }
     if (process.env.TEST_BROWSER === "1") {
       await migrate();
       await seed();
@@ -102,7 +152,7 @@ test(
         vehicles: 3,
         bin_readings: 0,
         bin_predictions: 0,
-        schema_migrations: 3,
+        schema_migrations: 4,
       }))
         assert.equal((await query("SELECT COUNT(*) n FROM " + table))[0].n, n);
       for (const sql of [

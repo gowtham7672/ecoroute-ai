@@ -68,7 +68,7 @@ tasks.post("/admin/tasks", admin, async (req, res) => {
   req.params.id = await transaction(async (db) => {
     const target = v.complaintId
       ? await one(
-          "SELECT ward_id,status,priority_level FROM complaints WHERE id=? FOR UPDATE",
+          "SELECT ward_id,status,priority_level,duplicate_of_id FROM complaints WHERE id=? FOR UPDATE",
           [v.complaintId],
           db,
         )
@@ -77,6 +77,10 @@ tasks.post("/admin/tasks", admin, async (req, res) => {
           [v.binId],
           db,
         );
+    requireState(
+      !target.duplicate_of_id,
+      "Assign collection to the primary complaint only.",
+    );
     requireState(
       target.status === (v.complaintId ? "VERIFIED" : "ACTIVE"),
       "Select a verified complaint or active bin.",

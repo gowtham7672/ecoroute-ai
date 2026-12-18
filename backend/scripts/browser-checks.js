@@ -53,7 +53,7 @@ export async function browserChecks(app, env, person) {
       await widths();
     };
     async function logout() {
-      await page.locator("summary").click();
+      await page.getByLabel("Account menu").click();
       await click("Log out");
       await click("Confirm");
       await at("/login");
@@ -236,6 +236,36 @@ export async function browserChecks(app, env, person) {
     await page.getByText("RESOLVED", { exact: true }).first().waitFor();
     for (const stage of ["before", "after"])
       await page.locator('img[alt="' + stage + ' collection"]').waitFor();
+    for (const latitude of ["16.4", "16.4004"]) {
+      await go("/citizen/report-waste");
+      await fill({
+        title: "Matching cleanup",
+        description: "Synthetic test report",
+        address: "Test address",
+        latitude,
+        longitude: "78.5",
+      });
+      await page.locator("[name=wardId]").selectOption({ index: 1 });
+      await upload();
+      await page.getByText("Remove photo 1").waitFor();
+      await click("Submit Complaint");
+      await page.getByText("Status timeline").waitFor();
+    }
+    await logout();
+    await login(process.env.ADMIN_EMAIL, "admin", process.env.ADMIN_PASSWORD);
+    await go("/admin/duplicates");
+    await page.getByText("Hash distance 0 / 64").waitFor();
+    await page.locator('img[alt="Matching photo B"]').waitFor();
+    await page
+      .locator(".leaflet-interactive")
+      .nth(1)
+      .waitFor({ state: "attached" });
+    await widths();
+    await page.getByRole("button", { name: "Confirm duplicate" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByText("No pending matches.").waitFor();
+    await page.getByRole("button", { name: "Confirmed", exact: true }).click();
+    await page.getByText("Hash distance 0 / 64").waitFor();
     assert.deepEqual(errors, []);
   } finally {
     server.close();

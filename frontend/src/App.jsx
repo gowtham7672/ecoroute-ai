@@ -15,6 +15,7 @@ import {
   Settings,
   ChartColumn,
   ScanLine,
+  CopyCheck,
   Flame,
   Plus,
   HardHat,
@@ -32,6 +33,7 @@ const Insights = lazy(() =>
     default: m.Insights,
   })),
 );
+const Duplicates = lazy(() => import("./pages/Duplicates"));
 const Collections = lazy(() => import("./pages/Collections"));
 const Report = lazy(() =>
   import("./components/CollectionForms").then((m) => ({ default: m.Report })),
@@ -62,6 +64,7 @@ const roles = {
     vehicles: ["Vehicles", Truck, <Inventory vehicles />],
     routes,
     "ai-insights": ["AI insights", ScanLine, <Insights />],
+    duplicates: ["Duplicate complaints", CopyCheck, <Duplicates />],
     hotspots: ["Hotspots", Flame],
     recycling,
     analytics: ["Analytics", ChartColumn],

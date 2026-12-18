@@ -27,7 +27,13 @@ import {
 } from "../components/CollectionForms";
 const date = (value) => new Date(value).toLocaleString();
 const status = (value) => value.replaceAll("_", " ");
-const tag = (r) => <Badge>{status(r.status)}</Badge>;
+const tag = (r) => (
+  <Badge>
+    {r.linkedStatus
+      ? "Linked collection · " + status(r.linkedStatus)
+      : status(r.status)}
+  </Badge>
+);
 const label = (r) => (
   <>
     {r.title} {!!r.isDemo && <Badge>Demo bin</Badge>}
@@ -169,6 +175,29 @@ function Details({ url, task, role }) {
           <div className="stack">
             <Card>
               {tag(r)}
+              {!task && r.duplicateStatus && (
+                <p>
+                  Duplicate review · <Badge>{r.duplicateStatus}</Badge>{" "}
+                  {role === "admin" && (
+                    <Link
+                      className="textlink"
+                      to={"/admin/duplicates?status=" + r.duplicateStatus}
+                    >
+                      Review matches
+                    </Link>
+                  )}
+                </p>
+              )}
+              {!task &&
+                role === "admin" &&
+                r.duplicateCheck !== "COMPLETED" && (
+                  <Action
+                    method="post"
+                    url={"/admin/duplicates/retry/" + r.id}
+                    label="Retry duplicate check"
+                    done={done}
+                  />
+                )}
               <h2>{label(r)}</h2>
               <p>{r.description}</p>
               <p>
@@ -236,6 +265,7 @@ function Details({ url, task, role }) {
           <div className="stack">
             {role === "admin" &&
               !task &&
+              !r.linkedStatus &&
               ["OPEN", "VERIFIED"].includes(r.status) && (
                 <Review row={r} done={done} />
               )}
@@ -285,7 +315,7 @@ function AssignmentForm({ done }) {
         {(rows) => {
           const targets = bin
             ? rows.filter((r) => r.status === "ACTIVE" && !r.activeTask)
-            : rows;
+            : rows.filter((r) => !r.linkedStatus);
           const selected = targets.find((r) => String(r.id) === key);
           return (
             <>

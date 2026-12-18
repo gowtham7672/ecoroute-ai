@@ -2,9 +2,28 @@
 
 AI-powered smart waste management and municipal intelligence platform
 
-Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. No hardware is required.
+Phase 1 provides a public roadmap, responsive UI components, a dashboard shell and real development health checks. Phase 2 adds MySQL tables, authentication, role checks, administration APIs and React session infrastructure. Phase 3 adds account screens, role dashboards, user and worker management, and read-only municipal inventory. Phase 4 adds reporting, review, task assignment, private evidence and virtual bin management. Phase 5 adds waste detection and administrator review. Phase 6 adds duplicate complaint review. No hardware is required.
 
 [Architecture](docs/ARCHITECTURE.md) · [12-phase roadmap](docs/ROADMAP.md)
+
+## Phase 6 duplicate complaints
+
+See [setup, API, recovery and manual tests](docs/DUPLICATES.md). On an existing Phase 5 installation, back up MySQL and private uploads. Activate the existing AI environment and run from the repository root.
+
+```bash
+python -m pip install ImageHash==4.3.2
+npm run db:migrate --prefix backend
+```
+
+Start each command in a separate terminal from the root. Use the same AI environment for Uvicorn.
+
+```bash
+(cd ai-service && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload)
+npm run dev --prefix backend
+npm run dev --prefix frontend
+```
+
+Open /admin/duplicates and process active older reports under Needs a check. Defaults require all three conditions — at most 8 differing hash bits, 100 metres and 24 hours. Perceptual hashing cannot reliably match the same pile photographed from substantially different angles. Confirm only after visual review.
 
 ## Phase 5 waste detection
 
@@ -133,7 +152,7 @@ App.jsx generates routes and sidebar links from the same role configuration. Eac
 | --- | --- | --- |
 | /citizen | nearby-bins, report-waste, complaints, complaints/:id | recycling |
 | /worker | tasks, tasks/:id, evidence, history | routes |
-| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights | routes, hotspots, recycling, analytics, settings |
+| /admin | users, workers, bins, vehicles, complaints, complaints/:id, tasks, tasks/:id, ai-insights, duplicates | routes, hotspots, recycling, analytics, settings |
 
 Read-only Express routes use the existing Bearer middleware.
 

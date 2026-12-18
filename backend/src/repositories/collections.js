@@ -38,6 +38,23 @@ export const timeline = (kind, key) =>
       "_id=? ORDER BY id",
     [key],
   );
+// Follow collection progress without giving a linked reporter access to
+// the primary complaint, the worker or another citizen's private photos.
+export async function syncLinked(db, key, next, user) {
+  if (!["ASSIGNED", "IN_PROGRESS", "RESOLVED"].includes(next)) return;
+  await query(
+    `INSERT INTO complaint_status_history(complaint_id,previous_status,new_status,changed_by,notes)
+    SELECT id,status,?,?,'Linked collection' FROM complaints WHERE duplicate_of_id=? AND status<>?`,
+    [next, user, key, next],
+    db,
+  );
+  await query(
+    `UPDATE complaints SET status=?,resolved_at=IF(?='RESOLVED',UTC_TIMESTAMP(),resolved_at)
+    WHERE duplicate_of_id=? AND status<>?`,
+    [next, next, key, next],
+    db,
+  );
+}
 export async function transition(db, key, prev, next, user) {
   const result = await query(
     "UPDATE complaints SET status=?,resolved_at=IF(?='RESOLVED',UTC_TIMESTAMP(),resolved_at) WHERE id=? AND status=?",
@@ -46,8 +63,9 @@ export async function transition(db, key, prev, next, user) {
   );
   requireState(result.affectedRows === 1);
   await history(db, "complaint", key, prev, next, user);
+  await syncLinked(db, key, next, user);
 }
-const reportSql = `SELECT c.id,c.complaint_number number,c.title,c.address,c.latitude,c.longitude,c.location_type locationType,c.ward_id wardId,w.name ward,c.status,c.priority_level priority,c.created_at createdAt,c.updated_at updatedAt,c.resolved_at resolvedAt,c.verified_at verifiedAt,
+const reportSql = `SELECT c.id,(SELECT status FROM complaints WHERE id=c.duplicate_of_id) linkedStatus,c.complaint_number number,c.title,c.address,c.latitude,c.longitude,c.location_type locationType,c.ward_id wardId,w.name ward,c.status,c.priority_level priority,c.created_at createdAt,c.updated_at updatedAt,c.resolved_at resolvedAt,c.verified_at verifiedAt,
 (SELECT MIN(id) FROM complaint_images WHERE complaint_id=c.id) thumbnailId,
 (SELECT MIN(id) FROM collection_tasks WHERE complaint_id=c.id AND status<>'CANCELLED') taskId,
 c.description,c.rejection_reason rejectionReason FROM complaints c JOIN wards w ON w.id=c.ward_id`;
